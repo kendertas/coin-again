@@ -241,7 +241,7 @@ class Widget(Gtk.Window):
             monitor = display.get_monitor(0)
         if monitor:
             fixed = [child for child in self.root.get_children() if child is not self.scroll and child.get_visible()]
-            chrome = sum(child.get_preferred_height().natural_height for child in fixed)
+            chrome = sum(child.get_preferred_height_for_width(width)[1] for child in fixed)
             chrome += len(fixed) * self.root.get_spacing() + 2 * self.get_border_width() + 4
             height = min(height, monitor.get_workarea().height - chrome)
         height = max(1, height)

@@ -56,7 +56,13 @@ with tempfile.TemporaryDirectory() as folder:
         if width<=1:
             width=widget.get_default_size().width-2*widget.get_border_width()-18
         expected=sum(c.get_preferred_height_for_width(width)[1] for c in cards[:5])+4*widget.body.get_spacing()
-        assert height==expected
+        # With enough desktop space the viewport must fit exactly five cards.
+        # On a small work area it must leave the fixed header and footer visible.
+        work_height=widget.get_display().get_monitor_at_window(widget.get_window()).get_workarea().height
+        fixed=[c for c in widget.root.get_children() if c!=widget.scroll and c.get_visible()]
+        overhead=sum(c.get_preferred_height_for_width(width)[1] for c in fixed)
+        overhead+=len(fixed)*widget.root.get_spacing()+2*widget.get_border_width()+4
+        assert height==min(expected,work_height-overhead) and height>0, (height,expected,work_height,overhead,width)
         state["widget"]["visibleRows"]=2
         state["widget"]["hiddenFields"]=["spotPrice"]
         widget.paint()
