@@ -1,6 +1,7 @@
 name: Coin Again release
 on:
   push:
+    branches: ['ci/**']
     tags: ['v*']
 
 permissions:
@@ -9,6 +10,7 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-2022
@@ -25,6 +27,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
         shell: python
         run: |
           import os, xml.etree.ElementTree as ET
@@ -45,7 +48,7 @@ jobs:
           sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
           dotnet publish Ubuntu/CoinAgain.Ubuntu.csproj -c Release --no-self-contained -o publish
           python Ubuntu/tests/test_engine.py publish/CoinAgain.Ubuntu.dll
-          xvfb-run -a /usr/bin/python3 Ubuntu/tests/test_desktop.py publish/CoinAgain.Ubuntu.dll
+          NO_AT_BRIDGE=1 xvfb-run -a /usr/bin/python3 Ubuntu/tests/test_desktop.py publish/CoinAgain.Ubuntu.dll
       - run: python packaging/package.py ${{ matrix.edition }} publish dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -54,6 +57,7 @@ jobs:
           if-no-files-found: error
 
   draft:
+    if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-24.04
     permissions:

@@ -5,6 +5,9 @@ using Portfolio;
 
 partial class Tests
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint="SendMessageW")]
+    static extern IntPtr WidgetMessage(IntPtr window,int message,IntPtr parameter,IntPtr coordinates);
+
     static void WidgetTests(string path, Languages languages)
     {
         long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -39,6 +42,20 @@ partial class Tests
             Check(listLabels.Any(x=>x.Text=="20 EUR" && Equals(x.ToolTip,languages.Get("en","spotPrice"))) &&
                 !listLabels.Any(x=>x.Text==languages.Get("en","badgeWallet")) && !Tree(list).OfType<Button>().Any(),
                 "current price is in the market list while badges and buttons remain outside");
+            var grip=Tree(widget).OfType<System.Windows.Controls.Primitives.ResizeGrip>().Single();
+            Check(widget.ResizeMode==ResizeMode.CanResize && System.Windows.Shell.WindowChrome.GetResizeGripDirection(grip)==System.Windows.Shell.ResizeGripDirection.BottomRight,
+                "widget corner uses the native two-axis resize handle");
+            var corner=grip.PointToScreen(new Point(grip.ActualWidth/2,grip.ActualHeight/2));
+            int screenPoint=((int)corner.X & 0xffff) | ((int)corner.Y << 16);
+            var handle=new System.Windows.Interop.WindowInteropHelper(widget).Handle;
+            Check(WidgetMessage(handle,0x0084,IntPtr.Zero,screenPoint)==17,
+                "Windows hit-testing identifies the visible grip as the bottom-right resize corner");
+            var font=listLabels.First(t=>t.Text=="ETC/EUR").FontSize;
+            widget.SizeToContent=SizeToContent.Manual;widget.Width=325;widget.Height=widget.ActualHeight+60;
+            widget.UpdateLayout();
+            Check(Math.Abs(widget.ActualWidth-325)<2 && Tree(widget).OfType<TextBlock>().First(t=>t.Text=="ETC/EUR").FontSize==font &&
+                list.ViewportHeight>0 && list.VerticalScrollBarVisibility!=ScrollBarVisibility.Disabled,
+                "drag-sized layout retains text size and keeps the market list scrollable");
             list.ScrollToEnd();widget.UpdateLayout();
             Check(list.VerticalOffset>0,"additional markets are reachable by scrolling");
             widget.Dispatcher.BeginInvoke(new Action(()=>{

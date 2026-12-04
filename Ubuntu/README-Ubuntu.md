@@ -8,7 +8,7 @@ Apri **Portafoglio → Apri widget**. Il widget mostra i quattro badge del Porta
 
 Il widget aggiorna i prezzi con lo stesso intervallo impostato nell’app, anche quando resta aperto da solo. In basso mostra l’intervallo e l’ora dell’ultima lettura dei prezzi riuscita. Il badge del wallet riporta il saldo dell’ultima lettura del portale.
 
-Con **⚙** puoi scegliere opacità, badge, campi e singole crypto. Il prezzo unitario nella valuta del mercato appare accanto alla variazione e si può nascondere separatamente. **Altezza lista (numero di crypto)** imposta da 1 a 20 righe, con 5 iniziali. Scorre soltanto l’elenco delle crypto. I badge e i pulsanti restano visibili. I totali comprendono anche le posizioni nascoste. **Aggiorna wallet** apre il portale nell’app principale per rileggere il saldo e **Importa CSV** apre il selettore dei file. Il pulsante **↗** apre il Portafoglio.
+Con **⚙** puoi scegliere opacità, badge, campi e singole crypto. Il prezzo unitario nella valuta del mercato appare accanto alla variazione e si può nascondere separatamente. **Altezza lista (numero di crypto)** imposta da 1 a 20 righe, con 5 iniziali. Trascina l’angolo in basso a destra per regolare larghezza e altezza. I testi mantengono la dimensione e vanno a capo. Cambiare il numero di righe nelle impostazioni ripristina l’altezza automatica. Scorre soltanto l’elenco delle crypto. I badge e i pulsanti restano visibili. I totali comprendono anche le posizioni nascoste. **Aggiorna wallet** apre il portale nell’app principale per rileggere il saldo e **Importa CSV** apre il selettore dei file. Il pulsante **↗** apre il Portafoglio.
 
 Attiva **Apri il widget all’accesso** per avviare il solo widget quando accedi a Ubuntu. L’opzione è inizialmente disattivata.
 

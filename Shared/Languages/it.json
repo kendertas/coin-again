@@ -395,6 +395,7 @@
   "widgetOpen": "Apri widget",
   "widgetOptions": "Impostazioni widget",
   "widgetStartup": "Apri il widget all’accesso",
+  "widgetResize": "Trascina per ridimensionare il widget",
   "widgetRows": "Altezza lista (numero di crypto)",
   "widgetOpacity": "Opacità",
   "widgetContent": "Contenuto",

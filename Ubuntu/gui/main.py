@@ -111,7 +111,7 @@ class Window(Gtk.Window):
         self.quote_state = ""
         self.disposed = False
         self.connect("destroy", self.stop_quotes)
-        self.widget = None
+        self.portfolio_widget = None
         self.editing_widget = False
         self.portal = None
         self.connect("delete-event", self.close)
@@ -250,17 +250,17 @@ class Window(Gtk.Window):
         self.schedule_quotes()
 
     def open_widget(self):
-        if self.widget is None:
-            self.widget = Widget(self, num, stamp)
-        self.widget.show()
-        self.widget.present()
+        if self.portfolio_widget is None:
+            self.portfolio_widget = Widget(self, num, stamp)
+        self.portfolio_widget.show()
+        self.portfolio_widget.present()
         self.schedule_quotes()
 
     def widget_options(self):
         try:
             widget_settings(self)
         except (OSError, RuntimeError) as exc:
-            dialog(self.widget or self, self.t("widgetSaveFailed") + " " + str(exc))
+            dialog(self.portfolio_widget or self, self.t("widgetSaveFailed") + " " + str(exc))
         finally:
             self.schedule_quotes()
 
@@ -270,9 +270,9 @@ class Window(Gtk.Window):
         self.busy=True
         if action=="quotes":
             self.quote_state="spotLoading"
-            if self.widget: self.widget.paint_quote_status()
+            if self.portfolio_widget: self.portfolio_widget.paint_quote_status()
         self.tabs.set_sensitive(False)
-        if self.widget: self.widget.set_busy(True)
+        if self.portfolio_widget: self.portfolio_widget.set_busy(True)
         self.note.set_text(self.t("wait"))
         def work():
             try:
@@ -283,7 +283,7 @@ class Window(Gtk.Window):
         def finish(data,error):
             self.busy=False
             self.tabs.set_sensitive(True)
-            if self.widget: self.widget.set_busy(False)
+            if self.portfolio_widget: self.portfolio_widget.set_busy(False)
             self.note.set_text("")
             if portal and not portal.closed:
                 portal.destroy()
@@ -342,8 +342,8 @@ class Window(Gtk.Window):
                                  *[num(r[k]) for k in ("quantity","price","value","cost","gain","target")],
                                  t(r["state"])] for r in s["rows"]])
 
-        if self.widget is not None:
-            self.widget.paint()
+        if self.portfolio_widget is not None:
+            self.portfolio_widget.paint()
 
     def switched(self, _, page, index):
         GLib.idle_add(self.schedule_quotes)
@@ -379,7 +379,7 @@ class Window(Gtk.Window):
             self.quote_timer = None
         if self.disposed or self.busy or self.editing_widget:
             return False
-        if self.tabs.get_current_page()!=0 and self.widget is None:
+        if self.tabs.get_current_page()!=0 and self.portfolio_widget is None:
             return False
         if not any(r["quantity"]!=0 for r in self.state["rows"]):
             return False
@@ -390,7 +390,7 @@ class Window(Gtk.Window):
 
     def quote_due(self):
         self.quote_timer=None
-        if not self.disposed and not self.busy and not self.editing_widget and (self.tabs.get_current_page()==0 or self.widget is not None):
+        if not self.disposed and not self.busy and not self.editing_widget and (self.tabs.get_current_page()==0 or self.portfolio_widget is not None):
             self.run("quotes",self.prices)
         return False
 
@@ -483,7 +483,7 @@ class Window(Gtk.Window):
             if self.portal and not self.portal.closed:
                 self.portal.destroy()
             return True
-        if self.widget is not None:
+        if self.portfolio_widget is not None:
             self.hide()
             return True
         self.session.close()

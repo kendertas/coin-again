@@ -395,6 +395,7 @@
   "widgetOpen": "Open widget",
   "widgetOptions": "Widget settings",
   "widgetStartup": "Open widget at sign-in",
+  "widgetResize": "Drag to resize the widget",
   "widgetRows": "List height (number of assets)",
   "widgetOpacity": "Opacity",
   "widgetContent": "Content",

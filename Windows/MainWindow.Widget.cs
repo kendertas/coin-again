@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Automation;
 using System.Windows.Media;
+using System.Windows.Shell;
 using Microsoft.Win32;
 
 namespace Portfolio;
@@ -45,10 +46,12 @@ public partial class MainWindow
     {
         if(widget!=null){widget.Activate();return;}
         var work=SystemParameters.WorkArea;
-        widget=new Window{Title="Coin Again · "+T("portfolio"),WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
+        widget=new Window{Title="Coin Again · "+T("portfolio"),WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.CanResize,MinWidth=Math.Min(300,work.Width),
             AllowsTransparency=true,Background=Brushes.Transparent,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
             Width=Math.Min(495,work.Width),MaxHeight=Math.Max(1,work.Height-12),WindowStartupLocation=WindowStartupLocation.Manual,
             Left=Math.Max(work.Left,work.Right-509),Top=work.Top+12,UseLayoutRounding=true,FontFamily=new("Segoe UI")};
+        WindowChrome.SetWindowChrome(widget,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new(6),
+            GlassFrameThickness=new(0),CornerRadius=new(0),UseAeroCaptionButtons=false});
         widget.Closed+=(_,_)=>{widget=null;widgetScroll=null;widgetQuoteStatus=null;if(!IsVisible)Close();};
         PaintWidget();widget.Show();StartTimers();_ = RefreshSpot();
     }
@@ -71,7 +74,7 @@ public partial class MainWindow
         protected override Size MeasureOverride(Size constraint)
         {
             var size=base.MeasureOverride(constraint);
-            if(rows.Children.Count<=limit)return size;
+            if(rows.Children.Count<=limit || Window.GetWindow(this)?.SizeToContent==SizeToContent.Manual)return size;
             double height=rows.Children.Cast<UIElement>().Take(limit).Sum(row=>row.DesiredSize.Height);
             return base.MeasureOverride(new Size(constraint.Width,Math.Min(constraint.Height,height)));
         }
@@ -96,9 +99,15 @@ public partial class MainWindow
         var brand=Caption("Coin Again",18,panelInk,true);brand.Margin=new(8,0,0,0);name.Children.Add(brand);header.Children.Add(name);
         name.Background=Brushes.Transparent;name.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)widget?.DragMove();};
         DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
-        var footer=Row();footer.Margin=new(0,5,0,0);
-        footer.Children.Add(WidgetButton("widgetWallet",()=>FromWidget(()=>{Go("portfolio");OpenPortal(true);})));
-        footer.Children.Add(WidgetButton("widgetImport",()=>FromWidget(()=>{Go("web");Import();})));
+        var footer=new DockPanel{Margin=new(0,5,0,0)};
+        var grip=new ResizeGrip{Width=22,Height=22,VerticalAlignment=VerticalAlignment.Bottom,
+            Cursor=Cursors.SizeNWSE,ToolTip=T("widgetResize"),Background=Color("#363442")};
+        AutomationProperties.SetName(grip,T("widgetResize"));
+        WindowChrome.SetResizeGripDirection(grip,ResizeGripDirection.BottomRight);
+        DockPanel.SetDock(grip,Dock.Right);footer.Children.Add(grip);
+        var buttons=new WrapPanel();footer.Children.Add(buttons);
+        buttons.Children.Add(WidgetButton("widgetWallet",()=>FromWidget(()=>{Go("portfolio");OpenPortal(true);})));
+        buttons.Children.Add(WidgetButton("widgetImport",()=>FromWidget(()=>{Go("web");Import();})));
         DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         widgetQuoteStatus=Caption("",11,mutedInk);
         widgetQuoteStatus.Margin=new(2,5,2,0);
@@ -123,18 +132,19 @@ public partial class MainWindow
         if(prefs.Shows("widgetMarket")){
             int visible=0;
             foreach(var r in report.Holdings.Where(r=>r.Open && prefs.ShowsAsset(r[0].Split('/')[0]))){
-                var section=new StackPanel();var top=new DockPanel();
-                if(prefs.Shows("widgetChange")){
-                    string delta=r.Change is {} n?n.ToString("+0.##;-0.##;0",Culture)+"%":"—";
-                    var d=Caption("Δ "+delta,12,r.Change>0?greenInk:r.Change<0?redInk:mutedInk,true);
-                    d.ToolTip=T("widgetChangeHelp");DockPanel.SetDock(d,Dock.Right);top.Children.Add(d);
-                }
+                var section=new StackPanel();var top=new WrapPanel();
+                var market=Caption(r[0],14,panelInk,true);market.Margin=new(0,0,6,0);top.Children.Add(market);
                 if(prefs.Shows("spotPrice")){
                     var price=Caption(r.CurrentBid is {} bid?bid.ToString("G10",Culture)+" "+r[0].Split('/')[1]:"—",13,panelInk,true);
                     price.Margin=new(6,0,9,0);price.ToolTip=T("spotPrice");
-                    AutomationProperties.SetName(price,T("spotPrice"));DockPanel.SetDock(price,Dock.Right);top.Children.Add(price);
+                    AutomationProperties.SetName(price,T("spotPrice"));top.Children.Add(price);
                 }
-                top.Children.Add(Caption(r[0],14,panelInk,true));section.Children.Add(top);
+                if(prefs.Shows("widgetChange")){
+                    string delta=r.Change is {} n?n.ToString("+0.##;-0.##;0",Culture)+"%":"—";
+                    var d=Caption("Δ "+delta,12,r.Change>0?greenInk:r.Change<0?redInk:mutedInk,true);
+                    d.ToolTip=T("widgetChangeHelp");top.Children.Add(d);
+                }
+                section.Children.Add(top);
                 var fields=new WrapPanel();
                 void Field(string key,string value,string ink,string? tip=null){
                     if(!prefs.Shows(key))return;
@@ -194,6 +204,7 @@ public partial class MainWindow
                 if(enable!=startup)SetWidgetAtLogin(enable);
                 try{var copy=p.Copy();copy.Widget=next;store.Save(copy);}
                 catch{if(enable!=startup)SetWidgetAtLogin(startup);throw;}
+                if(widget!=null && next.VisibleRows!=cfg.VisibleRows)widget.SizeToContent=SizeToContent.Height;
                 p.Widget=next;dialog.Close();PaintWidget();
             }catch(Exception){MessageBox.Show(dialog,T("widgetSaveFailed"));}
         },true);

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, Gtk, Pango
 
 BADGES = ("badgeQuoted", "badgeWallet", "badgeSpend", "badgeSale")
 FIELDS = ("widgetMarket", "forecastBadgeDay", "forecastBadgeWeek", "qty", "spotPrice", "widgetChange", "waUnrealized")
@@ -38,7 +38,9 @@ class Widget(Gtk.Window):
         self.owner, self.num, self.stamp = owner, num, stamp
         self.set_decorated(False)
         self.set_default_size(440, -1)
-        self.set_resizable(False)
+        self.set_resizable(True)
+        self.manual_size = False
+        self.row_limit = None
         self.set_skip_taskbar_hint(True)
         self.css = Gtk.CssProvider()
         self.css.load_from_data(b"""
@@ -69,7 +71,7 @@ class Widget(Gtk.Window):
         self.root.pack_start(self.badge_grid, False, False, 0)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.root.pack_start(self.scroll, False, False, 0)
+        self.root.pack_start(self.scroll, True, True, 0)
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.scroll.add(self.body)
         self.quote_status = Gtk.Label(xalign=0)
@@ -79,6 +81,13 @@ class Widget(Gtk.Window):
         self.root.pack_start(self.footer, False, False, 0)
         self.action(self.footer, "widgetWallet", lambda: self.open(lambda: owner.open_web(True)))
         self.action(self.footer, "widgetImport", lambda: self.open(owner.import_csv))
+        self.resize_handle = Gtk.EventBox()
+        self.resize_handle.set_size_request(24, 24)
+        self.resize_handle.add(Gtk.Label(label="◢"))
+        self.resize_handle.connect("button-press-event", self.resize_corner)
+        self.resize_handle.connect("realize", lambda handle: handle.get_window().set_cursor(
+            Gdk.Cursor.new_from_name(self.get_display(), "se-resize")))
+        self.footer.pack_end(self.resize_handle, False, False, 0)
         self.paint()
         self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_screen(self.get_screen(), self.css))
 
@@ -86,6 +95,14 @@ class Widget(Gtk.Window):
         for b, key, _ in self.actions:
             if key in ("widgetWallet", "widgetImport", "widgetOptions"):
                 b.set_sensitive(not busy)
+
+    def resize_corner(self, _, event):
+        if event.button != 1:
+            return False
+        self.manual_size = True
+        self.scroll.set_size_request(-1, -1)
+        self.begin_resize_drag(Gdk.WindowEdge.SOUTH_EAST, event.button, int(event.x_root), int(event.y_root), event.time)
+        return True
 
     def drag(self, _, event):
         if event.button == 1:
@@ -107,7 +124,7 @@ class Widget(Gtk.Window):
     def closed(self, *_):
         if not self.owner.get_visible() and self.owner.busy:
             self.owner.present()
-        self.owner.widget = None
+        self.owner.portfolio_widget = None
         if not self.owner.get_visible():
             self.owner.close()
         return False
@@ -127,6 +144,11 @@ class Widget(Gtk.Window):
         state, t = owner.state, owner.t
         cfg = state["widget"]
         hidden = set(cfg["hiddenFields"])
+        if self.row_limit != cfg["visibleRows"]:
+            self.manual_size = False
+            self.row_limit = cfg["visibleRows"]
+        self.resize_handle.set_tooltip_text(t("widgetResize"))
+        self.resize_handle.get_accessible().set_name(t("widgetResize"))
         self.set_opacity(cfg["opacity"] / 100)
         for b, key, symbol in self.actions:
             b.set_label(symbol or t(key))
@@ -141,6 +163,8 @@ class Widget(Gtk.Window):
         def label(markup, tip=None):
             l = Gtk.Label(xalign=0)
             l.set_markup(markup)
+            l.set_line_wrap(True)
+            l.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
             if tip:
                 l.set_tooltip_text(tip)
             return l
@@ -172,7 +196,12 @@ class Widget(Gtk.Window):
                 if "widgetChange" not in hidden:
                     heading += "    Δ " + ("—" if change is None else ("+" if change > 0 else "") + self.num(change, 2) + "%")
                 v.add(label(heading, t("widgetChangeHelp")))
-                fields = Gtk.Box(spacing=10)
+                fields = Gtk.FlowBox()
+                fields.set_selection_mode(Gtk.SelectionMode.NONE)
+                fields.set_min_children_per_line(1)
+                fields.set_max_children_per_line(4)
+                fields.set_column_spacing(6)
+                fields.set_row_spacing(2)
                 v.add(fields)
                 for key, prop in (("forecastBadgeDay", "day"), ("forecastBadgeWeek", "week"), ("qty", "quantity"), ("waUnrealized", "gain")):
                     if key in hidden:
@@ -196,12 +225,15 @@ class Widget(Gtk.Window):
         self.root.show_all()
         grid.set_visible(bool(grid.get_children()))
         self.scroll.set_visible("widgetMarket" not in hidden)
-        if self.scroll.get_visible():
+        if self.scroll.get_visible() and not self.manual_size:
             self.size_list(cfg["visibleRows"])
 
     def size_list(self, limit):
         rows = self.body.get_children()[:max(1, min(20, limit))]
-        height = sum(row.get_preferred_height().natural_height for row in rows)
+        width = self.body.get_allocated_width()
+        if width <= 1:
+            width = max(1, self.get_default_size().width - 2*self.get_border_width() - 18)
+        height = sum(row.get_preferred_height_for_width(width)[1] for row in rows)
         height += max(0, len(rows) - 1) * self.body.get_spacing()
         display = self.get_display()
         monitor = display.get_monitor_at_window(self.get_window()) if self.get_window() else display.get_primary_monitor()
@@ -212,14 +244,19 @@ class Widget(Gtk.Window):
             chrome = sum(child.get_preferred_height().natural_height for child in fixed)
             chrome += len(fixed) * self.root.get_spacing() + 2 * self.get_border_width() + 4
             height = min(height, monitor.get_workarea().height - chrome)
-        self.scroll.set_size_request(-1, max(1, height))
+        height = max(1, height)
+        if self.scroll.get_size_request().height != height:
+            self.scroll.set_size_request(-1, height)
+            # Let GTK fit the configured row count again after a manual drag.
+            if self.get_realized():
+                self.resize(self.get_size().width, 1)
 
 
 def options(owner):
     if owner.busy:
         return
     t, cfg = owner.t, owner.state["widget"]
-    d = Gtk.Dialog(title=t("widgetOptions"), transient_for=owner.widget or owner, modal=True)
+    d = Gtk.Dialog(title=t("widgetOptions"), transient_for=owner.portfolio_widget or owner, modal=True)
     d.set_default_size(380, 480)
     d.add_button(t("widgetClose"), Gtk.ResponseType.CANCEL)
     d.add_button(t("widgetSave"), Gtk.ResponseType.OK)
