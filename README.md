@@ -1,24 +1,27 @@
 # Coin Again
 
-Coin Again ricostruisce le posizioni in criptovalute dallo storico di Crypto.com. Mostra il valore del wallet, la spesa netta e il guadagno o la perdita stimati vendendo le posizioni ai prezzi disponibili. Interfaccia in italiano e inglese.
+Coin Again uses your Crypto.com transaction history to calculate your crypto holdings. It shows your wallet value, net spend, and estimated profit or loss if you sold your holdings at current market prices. The interface is available in English and Italian.
 
-## Scaricare e avviare l’app
+## Download and run the app
 
-Apri **Releases** su GitHub e scegli il pacchetto del tuo sistema.
+Download the package for your operating system from [GitHub Releases](https://github.com/kendertas/coin-again/releases).
 
-| Sistema | Pacchetto | Avvio |
+| Operating system | Package | How to run |
 | --- | --- | --- |
-| Windows x64 | ZIP con suffisso `windows-x64` | Estrai la cartella e apri `CoinAgain.exe`. Il runtime .NET è incluso. La lettura del portale richiede Microsoft Edge WebView2 Runtime. |
-| Ubuntu Desktop 24.04 LTS | tar.gz con suffisso `ubuntu-24.04` | Estrai la cartella, apri un terminale al suo interno ed esegui `bash install.sh`. Servono il runtime .NET 10 e le dipendenze desktop indicate nella guida Ubuntu. |
+| Windows x64 | ZIP ending in `windows-x64.zip` | Extract the archive and open `CoinAgain.exe`. The .NET runtime is included. Reading wallet data from Crypto.com Web requires the Microsoft Edge WebView2 Runtime. |
+| Ubuntu Desktop 24.04 LTS | Archive ending in `ubuntu-24.04.tar.gz` | Extract the archive, open a terminal in the extracted folder, and run `bash install.sh`. You will need the .NET 10 runtime and the desktop dependencies listed in the Ubuntu guide. |
 
-Apri la guida del tuo sistema per i dettagli su importazione, storico cifrato, modelli IA facoltativi e previsioni giornaliere. [Guida Windows](Windows/README.md) · [Guida Ubuntu](Ubuntu/README-Ubuntu.md)
+The platform guides cover transaction imports, encrypted history, optional AI models, and daily forecasts. [Windows guide (Italian)](Windows/README.md) · [Ubuntu guide (Italian)](Ubuntu/README-Ubuntu.md)
 
-## Sorgenti e test
+Both editions include a desktop widget. Open it from **Portfolio → Open widget**. Use the gear icon to choose which assets to display and whether the widget opens automatically when you sign in.
 
-- `Windows/` contiene l’interfaccia WPF e le integrazioni Windows.
-- `Ubuntu/` contiene l’interfaccia GTK, l’integrazione con il portachiavi e i test dell’edizione Ubuntu.
-- `Shared/` contiene i calcoli, l’import, le quotazioni, la persistenza e le traduzioni comuni.
-- `ChatGPT/` contiene il collegamento al provider facoltativo. Gli script di preparazione sono descritti nelle guide dei due sistemi.
-- `Tests/` contiene la suite Windows. `packaging/` e `.github/workflows/` preparano i pacchetti di release.
+## Source code and tests
 
-Il numero di versione è definito in `Directory.Build.props`. Entrambe le app lo mostrano nel titolo. Per creare il repository e pubblicare i due pacchetti, segui la [guida alla pubblicazione](PUBBLICARE.md).
+- `Windows/` contains the WPF interface and Windows integrations.
+- `Ubuntu/` contains the GTK interface, keyring integration, and Ubuntu tests.
+- `Shared/` contains the portfolio calculations, transaction import logic, price quotes, data storage, and translations used by both editions.
+- `ChatGPT/` contains the optional ChatGPT integration. Both platform guides explain how to run the setup scripts.
+- `Tests/` contains the Windows test suite.
+- `packaging/` and `.github/workflows/` contain the scripts and workflows that build the release packages.
+
+Both editions display the version number from `Directory.Build.props` in the window title.

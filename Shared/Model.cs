@@ -27,6 +27,7 @@ public class Profile
     public long DailyRetryAfter {get;set;}
     public DateOnly AttemptDay {get;set;}
     public Dictionary<string,int> DailyAttempts {get;set;}=[];
+    public WidgetPreferences Widget {get;set;}=new();
     public Profile Copy()=> (Profile)MemberwiseClone();
     public string Language { get; set; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it" ? "it" : "en";
     public string Account { get; set; } = "";

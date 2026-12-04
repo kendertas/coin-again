@@ -7,8 +7,11 @@ namespace Portfolio;
 public partial class MainWindow
 {
     string webMarket="";
-    void RetailPortfolioPage()
+    sealed record RetailView(WebJournal Book,WebWallet? Wallet,List<HoldingLine> Lines,decimal Goal,bool Lifetime);
+    RetailView? retailView;
+    RetailView RetailData()
     {
+        if(retailView!=null)return retailView;
         var book=p.ActiveJournal;
         var projection=p.Fx.ViewBook(book);
         var wallet=p.Fx.ViewWallet(p.Wallet);
@@ -16,10 +19,17 @@ public partial class MainWindow
         var lines=HoldingAnalysis.Lines(projection.Positions(fallback),projection,p.ShowTokenCsv?null:p.Wallet,wallet?.Currency??fallback);
         decimal goal=book.Goal??p.Goal;
         bool lifetime=book.Lifetime??p.Lifetime;
+        return retailView=new(book,wallet,lines,goal,lifetime);
+    }
+    void RetailPortfolioPage()
+    {
+        var (book,wallet,lines,goal,lifetime)=RetailData();
         var badges=PortfolioBadges(wallet);
         content.Children.Add(Text(p.ShowTokenCsv?T("tokenSource"):"Crypto.com Web",14));
         content.Children.Add(Text(T(lifetime?"cycleCaption":"openCaption",N(goal))+"   ·   "+T("waExitFee")+" "+N(book.ExitFee)+"%",14));
-        content.Children.Add(Button("retailSettings",()=>Go("web")));
+        var actions=Row();
+        actions.Children.Add(Button("retailSettings",()=>Go("web")));
+        actions.Children.Add(Button("widgetOpen",ShowWidget));content.Children.Add(actions);
         SpotPanel(lines,goal,lifetime,book.ExitFee,book,wallet,badges);
     }
     bool SaveJournal(WebJournal book)

@@ -2,6 +2,16 @@
 
 Questa edizione usa GTK 3 per l’interfaccia, WebKitGTK per Crypto.com Web e il motore .NET 10 di Coin Again per import, storico, cambi, quotazioni e previsioni. Il sistema di riferimento è **Ubuntu Desktop 24.04 LTS** con una sessione grafica e il portachiavi GNOME sbloccato.
 
+## Widget desktop
+
+Apri **Portafoglio → Apri widget**. Il widget mostra i quattro badge del Portafoglio e le posizioni aperte della fonte selezionata. Per ogni mercato trovi le ultime previsioni a 1 e 7 giorni, la quantità e l’utile potenziale. Il simbolo Δ indica la variazione percentuale tra due quotazioni successive dello stesso mercato. Al primo prezzo, oppure se manca una quotazione confrontabile, compare un trattino.
+
+Il widget aggiorna i prezzi con lo stesso intervallo impostato nell’app, anche quando resta aperto da solo. In basso mostra l’intervallo e l’ora dell’ultima lettura dei prezzi riuscita. Il badge del wallet riporta il saldo dell’ultima lettura del portale.
+
+Con **⚙** puoi scegliere opacità, badge, campi e singole crypto. Il prezzo unitario nella valuta del mercato appare accanto alla variazione e si può nascondere separatamente. **Altezza lista (numero di crypto)** imposta da 1 a 20 righe, con 5 iniziali. Scorre soltanto l’elenco delle crypto. I badge e i pulsanti restano visibili. I totali comprendono anche le posizioni nascoste. **Aggiorna wallet** apre il portale nell’app principale per rileggere il saldo e **Importa CSV** apre il selettore dei file. Il pulsante **↗** apre il Portafoglio.
+
+Attiva **Apri il widget all’accesso** per avviare il solo widget quando accedi a Ubuntu. L’opzione è inizialmente disattivata.
+
 ## Avvio dal pacchetto della release
 
 Estrai il file Ubuntu con estensione `.tar.gz` e apri un terminale nella cartella estratta che contiene `install.sh`. L’app compilata richiede il Runtime .NET 10 e le dipendenze desktop indicate sotto. Esegui `bash install.sh` come utente normale e avvia Coin Again dal menu Applicazioni o con `~/.local/bin/coin-again`. Gli script facoltativi per i moduli IA sono nella cartella Ubuntu del repository dei sorgenti.

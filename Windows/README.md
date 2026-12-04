@@ -2,6 +2,16 @@
 
 App desktop Windows x64 per il Token Wallet e Crypto.com Web.
 
+## Widget desktop
+
+Apri **Portafoglio → Apri widget**. Il widget mostra i quattro badge del Portafoglio e le posizioni aperte della fonte selezionata. Per ogni mercato trovi le ultime previsioni a 1 e 7 giorni, la quantità e l’utile potenziale. Il simbolo Δ indica la variazione percentuale tra due quotazioni successive dello stesso mercato. Al primo prezzo, oppure se manca una quotazione confrontabile, compare un trattino.
+
+Il widget aggiorna i prezzi con lo stesso intervallo impostato nell’app, anche quando resta aperto da solo. In basso mostra l’intervallo e l’ora dell’ultima lettura dei prezzi riuscita. Il badge del wallet riporta il saldo dell’ultima lettura del portale.
+
+Con **⚙** puoi scegliere opacità, badge, campi e singole crypto. Il prezzo unitario nella valuta del mercato appare accanto alla variazione e si può nascondere separatamente. **Altezza lista (numero di crypto)** imposta da 1 a 20 righe, con 5 iniziali. Scorre soltanto l’elenco delle crypto. I badge e i pulsanti restano visibili. I totali comprendono anche le posizioni nascoste. **Aggiorna wallet** apre il portale nell’app principale per rileggere il saldo e **Importa CSV** apre il selettore dei file. Il pulsante **↗** apre il Portafoglio.
+
+Attiva **Apri il widget all’accesso** per avviare il solo widget quando accedi a Windows. L’opzione è inizialmente disattivata.
+
 ## Crypto.com Web
 
 Nel wizard scegli **Usa Crypto.com Web** oppure **Importa CSV Token Wallet**. Seleziona **Apri Crypto.com Web** e accedi sul sito nella finestra dedicata. Il browser usa WebView2 Runtime di Microsoft Edge e un profilo locale in `%LOCALAPPDATA%\CoinAgain\WebBrowser`. Puoi uscire dalla sessione dal menu del sito.

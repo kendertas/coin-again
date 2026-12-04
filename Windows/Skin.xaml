@@ -1,4 +1,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ControlTemplate x:Key="WidgetSwitch" TargetType="CheckBox">
+    <StackPanel Orientation="Horizontal" Background="Transparent">
+      <Border x:Name="Track" Background="#747482" Width="36" Height="20" CornerRadius="10">
+        <Ellipse x:Name="Knob" Fill="White" Width="14" Height="14" HorizontalAlignment="Left" Margin="3,0"/>
+      </Border>
+      <ContentPresenter VerticalAlignment="Center" Margin="8,0,0,0"/>
+    </StackPanel>
+    <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True">
+      <Setter TargetName="Track" Property="Background" Value="#365E50"/>
+      <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+    </Trigger></ControlTemplate.Triggers>
+  </ControlTemplate>
   <DataTemplate x:Key="PortfolioForecastBadge">
     <StackPanel VerticalAlignment="Center" ToolTip="{Binding Detail}">
       <Border x:Name="Pill" HorizontalAlignment="Left" CornerRadius="8" Padding="8,2" Background="#FFF1C7">

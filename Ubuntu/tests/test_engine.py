@@ -73,6 +73,19 @@ class ReleaseTests(unittest.TestCase):
         self.engine.call("source",csv=True)
         self.assertEqual(len(self.engine.call("history")),3)
 
+    def test_widget_filters_only_change_preferences(self):
+        self.engine.call("import",path=str(self.path))
+        original=self.engine.call("state")
+        self.assertEqual(original["widget"], {"visibleRows":5, "opacity":96, "hiddenFields":[], "hiddenAssets":[]})
+        cfg=dict(opacity=67,visibleRows=2,hiddenFields=["qty","spotPrice"],hiddenAssets=["ETC"])
+        self.engine.call("widgetSettings",**cfg)
+        self.engine.close()
+        self.engine=self.open(self.key)
+        saved=self.engine.call("state")
+        self.assertEqual(saved["widget"],cfg)
+        self.assertEqual(original["totals"],saved["totals"])
+        self.assertEqual(saved["rows"][0]["asset"],"ETC")
+
     def test_encrypted_restore(self):
         self.engine.call("import",path=str(self.path))
         self.engine.close()
@@ -96,6 +109,28 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((state["language"],state["exitFee"],state["dailyHour"]),("it",1,11))
         self.assertEqual(self.engine.call("forecasts"),[])
         self.assertEqual(self.engine.call("daily"),0)
+
+    def test_widget_wallet_refresh_preserves_csv(self):
+        self.engine.call("import",path=str(self.path))
+        stream=self.engine.p
+        stream.stdin.write('{"action":"portal","walletOnly":true}\n')
+        stream.stdin.flush()
+        for _ in range(5):
+            msg=json.loads(stream.stdout.readline())
+            if "progress" in msg:
+                continue
+            if "evaluate" not in msg:
+                self.assertTrue(msg["ok"], msg)
+                break
+            result={"label":"Crypto Wallet", "amount":"250 EUR", "locale":"en", "holdings":[]}
+            stream.stdin.write(json.dumps({"result":result,"closed":False})+"\n")
+            stream.stdin.flush()
+        else:
+            self.fail("Wallet-only capture did not finish")
+        state=self.engine.call("state")
+        self.assertEqual(state["wallet"]["total"],250)
+        self.assertTrue(state["showTokenCsv"])
+        self.assertEqual(state["entries"],3)
 
     def test_web_wallet_and_history(self):
         def scan():

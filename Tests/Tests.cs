@@ -114,6 +114,7 @@ partial class Tests
         }
         SpotTests(path,lang);
         PortfolioForecastTests(path,lang);
+        WidgetTests(path,lang);
         JournalUi(path,lang);
         RunBrowserTests(path,lang);
         Application.Current.Shutdown();

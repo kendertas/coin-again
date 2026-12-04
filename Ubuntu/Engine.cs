@@ -12,6 +12,7 @@ internal sealed class Engine(string directory, Store store, Profile p)
     static readonly Languages Languages = new();
     readonly Exchange feed = new(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) });
     SpotQuotes? quotes;
+    readonly QuoteChanges changes=new();
     FxRates? rates;
     DateTimeOffset lastRates;
     string T(string key) => Languages.HasKey(key) ? Languages.Get(p.Language, key) : key;
@@ -82,7 +83,7 @@ internal sealed class Engine(string directory, Store store, Profile p)
             decimal? net = value*(1-book.ExitFee/100);
             decimal? target = l.Issue=="" ? pos?.RequiredSalePrice(book.Goal??p.Goal,book.Lifetime??p.Lifetime,book.ExitFee/100) : null;
             string state=l.Issue!=""?l.Issue:l.Quantity==0?"closed":!fresh?"spotMissing":target==null?"waPending":bid!.Bid>=target?"spotMet":net<pos?.Cost?"spotLoss":net==pos?.Cost?"spotBreakEven":"spotBelow";
-            return new {l.Asset,l.Currency,l.Quantity,price=fresh?bid!.Bid:(decimal?)null,value,
+            return new {l.Asset,l.Currency,l.Quantity,change=changes.Observe(l.Asset,l.Currency,bid,Now),price=fresh?bid!.Bid:(decimal?)null,value,
                 cost=l.Issue==""?pos?.Cost:null,target,gain=l.Issue==""?net-pos?.Cost:null,state,
                 spend=pos?.Outlay,valid=l.Issue=="" && pos!=null && l.Quantity!=null,
                 day=Badge(l.Asset,1),week=Badge(l.Asset,7)};
@@ -96,7 +97,7 @@ internal sealed class Engine(string directory, Store store, Profile p)
                 (value??0)*(1-book.ExitFee/100)-spend:null;
             return new {currency=g.Key,value,spend,gain,priced,count=open.Count};
         });
-        return new {version=AppVersion.Number,rows,totals,wallet=displayedWallet==null?null:new {displayedWallet.Total,displayedWallet.Currency,displayedWallet.At},
+        return new {version=AppVersion.Number,rows,totals,p.Widget,wallet=displayedWallet==null?null:new {displayedWallet.Total,displayedWallet.Currency,displayedWallet.At},
             assets=DailyForecasts.Assets(p).Select(x=>x.Asset), p.Language,p.QuoteIntervalSeconds,p.ShowTokenCsv,
             goal=book.Goal??p.Goal,book.ExitFee,lifetime=book.Lifetime??p.Lifetime,p.Fx.Import,p.Fx.Display,forecastProvider=ForecastMethod.Selected(p,Languages).Provider,p.ForecastRecipe,p.CustomForecastPrompt,p.SavedForecastPrompts,
             p.DailyEnabled,p.DailyHour, entries=book.Entries.Count,pending=book.Entries.Count(e=>e.Pending)};
@@ -107,6 +108,10 @@ internal sealed class Engine(string directory, Store store, Profile p)
         string S(string key)=>q.GetProperty(key).GetString()??"";
         switch(S("action"))
         {
+            case "widgetSettings":
+                var prefs=q.Deserialize<WidgetPreferences>(Wire)??throw new DataException("widgetSaveFailed");
+                if(prefs.VisibleRows is <1 or >20 || prefs.Opacity is <30 or >100 || prefs.HiddenAssets==null || prefs.HiddenFields==null)throw new DataException("widgetSaveFailed");
+                var updated=p.Copy();updated.Widget=prefs;store.Save(updated);p=updated;return null;
             case "state": return PortfolioState();
             case "quotes":
                 try {
@@ -154,6 +159,22 @@ internal sealed class Engine(string directory, Store store, Profile p)
                     using var result=JsonDocument.Parse(await Console.In.ReadLineAsync()??throw new EndOfStreamException());
                     if(result.RootElement.GetProperty("closed").GetBoolean()) throw new DataException("outlookCancelled");
                     return result.RootElement.GetProperty("result").GetRawText();
+                }
+                if(q.TryGetProperty("walletOnly",out var flag) && flag.GetBoolean()){
+                    Write(new {progress="walletWait"});
+                    (string,string,int)? last=null;int misses=0;
+                    while(true){
+                        var wallet=WebWallet.Parse(await Evaluate(WebReader.WalletScript),Now);
+                        if(wallet!=null){
+                            var scope=(wallet.Label,wallet.Currency,wallet.Holdings.Count);
+                            if(last==scope){store.SaveWallet(p,wallet,fx);return new {key="badgeWallet",pages=0,added=0};}
+                            last=scope;
+                        }else{
+                            last=null;
+                            if(++misses%12==0)await Evaluate(WebReader.Controls("walletAccounts"));
+                        }
+                        await Task.Delay(750);
+                    }
                 }
                 var end=await WebHistorySync.Run(Evaluate,()=>true,
                     reading=>{var n=store.SaveWebReading(p,reading,fx);if(p.ShowTokenCsv){var web=p.Copy();web.ShowTokenCsv=false;store.Save(web);p=web;}return n;},

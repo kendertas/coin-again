@@ -40,9 +40,10 @@ public partial class MainWindow : Window
         Background=Color("#F4F6F1");
         wizard=p.WebEnabled?"":"intro";
         Draw();
-        Loaded+=(_,_)=>{timer.Start();StartQuoteTimer();TickForecasts();};
+        Loaded+=(_,_)=>StartTimers();
+        Closing+=(_,e)=>{if(widget!=null){e.Cancel=true;Hide();}};
         Closed+=(_,_)=>{timer.Stop();quoteTimer.Stop();spotLifetime.Cancel();paintSpot=null;};
-        timer.Tick+=(_,_)=>{paintSpot?.Invoke();TickForecasts();};
+        timer.Tick+=(_,_)=>{PaintPrices();TickForecasts();};
     }
     void TickForecasts(){_ = CheckForecasts();_ = RunDailyIfDue();}
     string T(string key,params object[] args) => args.Length==0?languages.Get(p.Language,key):string.Format(Culture,languages.Get(p.Language,key),args);
@@ -73,7 +74,8 @@ public partial class MainWindow : Window
     void Go(string dest){page=dest;message="";Draw();}
     void Draw()
     {
-        paintSpot=null;
+        retailView=null;paintSpot=null;spotLines=[];
+        if(widget!=null)Dispatcher.InvokeAsync(PaintWidget);
         logView=null;
         var root=new DockPanel();Content=root;
         var header=new DockPanel{Margin=new(26,12,23,12)};
@@ -183,6 +185,8 @@ public partial class MainWindow : Window
     }
     void SettingsPage()
     {
+        content.Children.Add(Button("widgetOpen",ShowWidget));
+        content.Children.Add(Button("widgetOptions",()=>WidgetOptions(this)));
         content.Children.Add(Text(T("language")));content.Children.Add(LanguageSelector());
         content.Children.Add(Button("retailSettings",()=>Go("web")));
         content.Children.Add(Button("forecasts",()=>Go("forecasts")));

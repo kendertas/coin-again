@@ -1,6 +1,7 @@
 import datetime
 import html
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -24,7 +25,8 @@ if "--daily" in sys.argv:
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk
+from gi.repository import Gio, GLib, Gtk
+from widget import Widget, options as widget_settings
 
 HERE = Path(__file__).resolve().parent
 
@@ -59,7 +61,10 @@ def stamp(ms):
 def num(value, digits=8):
     if value is None:
         return "—"
-    text = f"{value:,.{digits}f}".rstrip("0").rstrip(".") if digits else str(value)
+    if digits is None:
+        text = f"{value:.10g}"
+    else:
+        text = f"{value:,.{digits}f}".rstrip("0").rstrip(".") if digits else str(value)
     return text.translate(str.maketrans(",.", ".,")) if labels.get("lang") == "Italiano" else text
 
 
@@ -99,7 +104,15 @@ class Window(Gtk.Window):
         self.set_border_width(14)
         self.session = session
         self.busy = False
-        self.last_quote = self.last_daily = self.last_resolve = 0
+        self.last_daily = self.last_resolve = 0
+        self.last_quote = None
+        self.quote_timer = None
+        self.quote_read_at = ""
+        self.quote_state = ""
+        self.disposed = False
+        self.connect("destroy", self.stop_quotes)
+        self.widget = None
+        self.editing_widget = False
         self.portal = None
         self.connect("delete-event", self.close)
         self.state = session.call("state")
@@ -157,6 +170,7 @@ class Window(Gtk.Window):
         for key, fn in [("offlineImport", self.import_csv), ("balance", self.open_web),
                         ("spotRefresh", lambda: self.run("quotes", self.prices))]:
             top.pack_start(button(t(key), fn), False, False, 0)
+        top.pack_start(button(t("widgetOpen"), self.open_widget), False, False, 0)
         self.summary = Gtk.Label(xalign=0)
         self.summary.set_line_wrap(True)
         port.pack_start(self.summary, False, False, 0)
@@ -229,14 +243,36 @@ class Window(Gtk.Window):
         spin("hour","dailyHour",0,23,1,s["dailyHour"])
         settings.pack_start(button(t("save"),self.save),False,False,0)
         self.page_handler=self.tabs.connect("switch-page",self.switched)
+        settings.pack_start(button(t("widgetOptions"), self.widget_options), False, False, 0)
+        settings.pack_start(button(t("widgetOpen"), self.open_widget), False, False, 0)
         self.paint(s)
-        self.show_all()
+        root.show_all()
+        self.schedule_quotes()
+
+    def open_widget(self):
+        if self.widget is None:
+            self.widget = Widget(self, num, stamp)
+        self.widget.show()
+        self.widget.present()
+        self.schedule_quotes()
+
+    def widget_options(self):
+        try:
+            widget_settings(self)
+        except (OSError, RuntimeError) as exc:
+            dialog(self.widget or self, self.t("widgetSaveFailed") + " " + str(exc))
+        finally:
+            self.schedule_quotes()
 
     def run(self, action, callback, portal=None, **options):
         if self.busy:
             return
         self.busy=True
+        if action=="quotes":
+            self.quote_state="spotLoading"
+            if self.widget: self.widget.paint_quote_status()
         self.tabs.set_sensitive(False)
+        if self.widget: self.widget.set_busy(True)
         self.note.set_text(self.t("wait"))
         def work():
             try:
@@ -247,20 +283,25 @@ class Window(Gtk.Window):
         def finish(data,error):
             self.busy=False
             self.tabs.set_sensitive(True)
+            if self.widget: self.widget.set_busy(False)
             self.note.set_text("")
             if portal and not portal.closed:
                 portal.destroy()
+            if action=="quotes":
+                self.last_quote=time.monotonic()
+                self.quote_state="spotFailed" if error else ""
             if error:
                 if action=="quotes":
                     self.paint(self.session.call("state"))
                 self.note.set_text(self.t(error))
             else:
                 callback(data)
+            self.schedule_quotes()
             return False
         threading.Thread(target=work,daemon=True).start()
 
     def changed(self, _=None):
-        self.last_quote=0
+        self.last_quote=None
         self.state=self.session.call("state")
         self.build()
 
@@ -301,7 +342,11 @@ class Window(Gtk.Window):
                                  *[num(r[k]) for k in ("quantity","price","value","cost","gain","target")],
                                  t(r["state"])] for r in s["rows"]])
 
+        if self.widget is not None:
+            self.widget.paint()
+
     def switched(self, _, page, index):
+        GLib.idle_add(self.schedule_quotes)
         if index==1:
             self.run("history",lambda rows:self.history.set_rows([[r["date"],self.t({"BUY":"buy","SELL":"sell","REWARD":"txReward","AIRDROP":"terraIncome","LOCK":"txStake","UNLOCK":"txUnstake","SWAP_IN":"txSwap","SWAP_OUT":"txSwap","ADJUST":"tokenAdjustment"}.get(r["kind"],"waPending")),r["asset"],num(r["qty"]),
                      *[num(r[k]["amount"])+" "+r[k]["currency"] if r[k] else "—" for k in ("original","imported","shown")],r["description"]] for r in rows]))
@@ -318,12 +363,39 @@ class Window(Gtk.Window):
             self.run("log",logs)
 
     def prices(self,data):
-        self.last_quote=time.monotonic()
+        self.quote_read_at=datetime.datetime.now().strftime("%H:%M:%S")
         self.paint(data)
         self.note.set_text(self.t("quoteTimeLinux").format(datetime.datetime.now().strftime("%H:%M:%S")))
 
+    def stop_quotes(self, *_):
+        self.disposed = True
+        if self.quote_timer is not None:
+            GLib.source_remove(self.quote_timer)
+            self.quote_timer = None
+
+    def schedule_quotes(self):
+        if self.quote_timer is not None:
+            GLib.source_remove(self.quote_timer)
+            self.quote_timer = None
+        if self.disposed or self.busy or self.editing_widget:
+            return False
+        if self.tabs.get_current_page()!=0 and self.widget is None:
+            return False
+        if not any(r["quantity"]!=0 for r in self.state["rows"]):
+            return False
+        interval=self.state["quoteIntervalSeconds"]
+        delay=0 if self.last_quote is None else self.last_quote+interval-time.monotonic()
+        self.quote_timer=GLib.timeout_add(max(1,math.ceil(delay*1000)),self.quote_due)
+        return False
+
+    def quote_due(self):
+        self.quote_timer=None
+        if not self.disposed and not self.busy and not self.editing_widget and (self.tabs.get_current_page()==0 or self.widget is not None):
+            self.run("quotes",self.prices)
+        return False
+
     def tick(self):
-        if self.busy:
+        if self.busy or self.editing_widget:
             return True
         now=time.monotonic()
         if self.state["dailyEnabled"] and now-self.last_daily>=60:
@@ -332,9 +404,6 @@ class Window(Gtk.Window):
         elif now-self.last_resolve>=900:
             self.last_resolve=now
             self.run("resolve",self.checked)
-        elif self.tabs.get_current_page()==0 and self.state["rows"] and now-self.last_quote>=self.state["quoteIntervalSeconds"]:
-            self.last_quote=now
-            self.run("quotes",self.prices)
         return True
 
     def checked(self,_):
@@ -374,7 +443,7 @@ class Window(Gtk.Window):
         if dialog(self,self.t("confirmReset"),True):
             self.run("reset",self.changed)
 
-    def open_web(self):
+    def open_web(self, wallet_only=False):
         if self.busy:
             return
         try:
@@ -386,7 +455,7 @@ class Window(Gtk.Window):
         def done(d):
             self.changed()
             self.note.set_text(self.t("portalEnd").format(self.t(d["key"]),d["pages"],d["added"]))
-        self.run("portal",done,portal=self.portal)
+        self.run("portal",done,portal=self.portal,walletOnly=wallet_only)
 
     def save(self):
         values={}
@@ -414,16 +483,37 @@ class Window(Gtk.Window):
             if self.portal and not self.portal.closed:
                 self.portal.destroy()
             return True
+        if self.widget is not None:
+            self.hide()
+            return True
         self.session.close()
-        Gtk.main_quit()
+        if self.get_application():
+            self.get_application().quit()
+        else:
+            Gtk.main_quit()
         return False
 
 
 labels=read_labels("it" if os.environ.get("LANG","").startswith("it") else "en")
 if __name__=="__main__":
-    try:
-        window=Window(Session())
-    except Exception as failure:
-        dialog(None,labels.get(str(failure),str(failure)))
-        sys.exit(1)
-    Gtk.main()
+    app = Gtk.Application(application_id="io.github.kendertas.CoinAgain", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    app.add_main_option("widget", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE, labels["widgetOpen"], None)
+    window = None
+
+    def launch(application, command):
+        global window
+        if window is None:
+            try:
+                window = Window(Session())
+                application.add_window(window)
+            except Exception as failure:
+                dialog(None, labels.get(str(failure), str(failure)))
+                return 1
+        if command.get_options_dict().contains("widget") or "--widget" in command.get_arguments():
+            window.open_widget()
+        else:
+            window.present()
+        return 0
+
+    app.connect("command-line", launch)
+    sys.exit(app.run(sys.argv))

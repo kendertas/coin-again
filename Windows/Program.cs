@@ -10,9 +10,17 @@ public static class Program
         using var mutex=new Mutex(false,@"Local\CoinAgainPortfolioDesktop");
         bool acquired;
         try{acquired=mutex.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
+        bool widgetOnly=args.Contains("--widget",StringComparer.Ordinal);
+        const string mainSignal=@"Local\CoinAgainOpenMain", widgetSignal=@"Local\CoinAgainOpenWidget";
         if(!acquired){
-            if(worker || !EventWaitHandle.TryOpenExisting(workerEvent,out var running))return 0;
-            using(running)running.Set();
+            if(worker)return 0;
+            for(int i=0;i<60;i++){
+                if(EventWaitHandle.TryOpenExisting(widgetOnly?widgetSignal:mainSignal,out var gui)){
+                    using(gui)gui.Set();return 0;
+                }
+                if(EventWaitHandle.TryOpenExisting(workerEvent,out var running)){using(running)running.Set();break;}
+                Thread.Sleep(50);
+            }
             try{acquired=mutex.WaitOne(TimeSpan.FromSeconds(30));}catch(AbandonedMutexException){acquired=true;}
             if(!acquired)return 1;
         }
@@ -35,10 +43,23 @@ public static class Program
             catch(Exception){return 1;}
             finally{listener.Unregister(null);}
         }
-        var app=new Application();
+        using var mainRequest=new EventWaitHandle(false,EventResetMode.AutoReset,mainSignal);
+        using var widgetRequest=new EventWaitHandle(false,EventResetMode.AutoReset,widgetSignal);
+        var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
         app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/CoinAgain;component/Skin.xaml",UriKind.Relative)});
         var languages=new Languages(Path.Combine(AppContext.BaseDirectory,"Languages"));
-        try { var p=store.Load(); app.Run(new MainWindow(store,dir,languages,p)); }
+        try {
+            var main=new MainWindow(store,dir,languages,store.Load());
+            app.MainWindow=main;
+            RegisteredWaitHandle Listen(EventWaitHandle signal,Action open)=>ThreadPool.RegisterWaitForSingleObject(signal,
+                (_,_)=>app.Dispatcher.InvokeAsync(open),null,Timeout.Infinite,false);
+            var show=Listen(mainRequest,main.PresentMain);
+            var widget=Listen(widgetRequest,main.ShowWidget);
+            try{
+                if(widgetOnly)main.ShowWidget();else main.Show();
+                app.Run();
+            }finally{show.Unregister(null);widget.Unregister(null);}
+        }
         catch(Exception) {MessageBox.Show(languages.Get(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName,"storageError"),"Coin Again");}
         return 0;
     }

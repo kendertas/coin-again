@@ -10,7 +10,8 @@ from test_engine import DLL, Engine
 sys.path.insert(0,str(DLL.parent/"gui"))
 import main
 import portal
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
+import time
 
 class DemoSession:
     recovered=False
@@ -22,6 +23,12 @@ class DemoSession:
 assert portal.trusted("https://web.crypto.com/")
 assert not portal.trusted("https://web.crypto.com.example.org/")
 with tempfile.TemporaryDirectory() as folder:
+    from widget import set_startup, startup_file
+    os.environ["XDG_CONFIG_HOME"]=folder
+    set_startup(True)
+    assert "--widget" in startup_file().read_text()
+    set_startup(False)
+    assert not startup_file().exists()
     service=Engine(folder,base64.b64encode(os.urandom(32)).decode())
     try:
         assert service.start["ok"]
@@ -30,6 +37,59 @@ with tempfile.TemporaryDirectory() as folder:
         assert window.tabs.get_current_page()==0
         assert window.tabs.get_n_pages()==5
         assert window.badges["badgeQuoted"].get_text()=="—"
+        window.open_widget()
+        assert window.widget.get_visible()
+        assert abs(window.widget.get_opacity()-0.96)<0.01
+        assert window.badges["badgeQuoted"].get_text()=="—"
+        widget=window.widget
+        window.editing_widget=True
+        state=window.state
+        state["rows"]=[dict(asset=f"TEST{i}",currency="EUR",quantity=1,price=0.000000000123 if i==0 else None,
+                            change=2,day=None,week=None,gain=None) for i in range(8)]
+        widget.paint()
+        cards=widget.body.get_children()
+        assert len(cards)==8 and widget.badge_grid.get_parent()==widget.root and widget.footer.get_parent()==widget.root
+        first=cards[0].get_children()[0].get_text()
+        assert main.num(state["rows"][0]["price"],None)+" EUR" in first and "Δ" in first
+        height=widget.scroll.get_size_request().height
+        expected=sum(c.get_preferred_height()[1] for c in cards[:5])+4*widget.body.get_spacing()
+        assert height==expected
+        state["widget"]["visibleRows"]=2
+        state["widget"]["hiddenFields"]=["spotPrice"]
+        widget.paint()
+        first=widget.body.get_children()[0].get_children()[0].get_text()
+        assert main.num(state["rows"][0]["price"],None)+" EUR" not in first and "Δ" in first
+        assert widget.scroll.get_size_request().height<height
+        window.editing_widget=False
+        window.tabs.set_current_page(3)
+        window.hide()
+        calls=[]
+        run=window.run
+        window.run=lambda action, callback: calls.append(action)
+        window.state["quoteIntervalSeconds"]=5
+        window.state["rows"]=[{"quantity":1}]
+        window.last_quote=time.monotonic()
+        window.schedule_quotes()
+        context=GLib.MainContext.default()
+        source=context.find_source_by_id(window.quote_timer)
+        assert 4_000_000 < source.get_ready_time()-GLib.get_monotonic_time() <= 5_100_000
+        # Simulate the end of the same interval without a network request.
+        window.last_quote-=5
+        window.schedule_quotes()
+        limit=time.monotonic()+1
+        while "quotes" not in calls and time.monotonic()<limit:
+            context.iteration(False)
+            time.sleep(.005)
+        assert calls.count("quotes")==1 and not window.get_visible()
+        window.run=run
+        window.state["rows"]=[]
+        window.widget.paint_quote_status()
+        assert "5" in window.widget.quote_status.get_text()
+        window.show()
+        window.widget.close()
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        assert window.widget is None
         window.build()
         window.destroy()
     finally:

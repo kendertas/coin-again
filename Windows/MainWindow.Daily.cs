@@ -19,7 +19,7 @@ public partial class MainWindow
         catch(Exception){Say(T("storageError"));}
         finally{
             activeDaily=null;
-            if(IsLoaded && !spotLifetime.IsCancellationRequested && page=="portfolio" && p.Forecasts.Count!=previous)paintSpot?.Invoke();
+            if(!spotLifetime.IsCancellationRequested && p.Forecasts.Count!=previous)PaintPrices();
             if(IsLoaded && !spotLifetime.IsCancellationRequested && (page=="forecasts" && p.Forecasts.Count!=previous || page=="log" && logCount!=p.Log.Count))Draw();
         }
     }
