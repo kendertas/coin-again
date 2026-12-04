@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)Languages/*.json" LogicalName="CoinAgain.Languages.%(Filename).json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)*.js" LogicalName="CoinAgain.%(Filename).js" />
+  </ItemGroup>
+</Project>

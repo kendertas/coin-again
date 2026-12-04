@@ -1,0 +1,79 @@
+name: Coin Again release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-2022
+            edition: windows-x64
+          - os: ubuntu-24.04
+            edition: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the tag matches the app version
+        shell: python
+        run: |
+          import os, xml.etree.ElementTree as ET
+          version = ET.parse('Directory.Build.props').findtext('./PropertyGroup/Version')
+          if os.environ['GITHUB_REF_NAME'] != 'v' + version:
+              raise SystemExit('Tag and Directory.Build.props version differ')
+      - name: Test and publish for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet run --project Tests/Tests.csproj -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish Windows/Portfolio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish
+      - name: Test and publish for Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
+          dotnet publish Ubuntu/CoinAgain.Ubuntu.csproj -c Release --no-self-contained -o publish
+          python Ubuntu/tests/test_engine.py publish/CoinAgain.Ubuntu.dll
+          xvfb-run -a /usr/bin/python3 Ubuntu/tests/test_desktop.py publish/CoinAgain.Ubuntu.dll
+      - run: python packaging/package.py ${{ matrix.edition }} publish dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.edition }}
+          path: dist/*
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Attach both packages to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          win="packages/CoinAgain-${tag#v}-windows-x64.zip"
+          linux="packages/CoinAgain-${tag#v}-ubuntu-24.04.tar.gz"
+          test -s "$win" && test -s "$linux"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')" = true
+            gh release upload "$tag" "$win" "$linux" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$win" "$linux" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Coin Again ${tag#v}" --notes "Windows x64 · Ubuntu Desktop 24.04 LTS"
+          fi
