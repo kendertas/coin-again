@@ -2,6 +2,8 @@
 
 Questa edizione usa GTK 3 per l’interfaccia, WebKitGTK per Crypto.com Web e il motore .NET 10 di Coin Again per import, storico, cambi, quotazioni e previsioni. Il sistema di riferimento è **Ubuntu Desktop 24.04 LTS** con una sessione grafica e il portachiavi GNOME sbloccato.
 
+Quando scegli tutte le crypto, Coin Again analizza fino a tre valute contemporaneamente. Appena una termina, parte la successiva. Le previsioni giornaliere seguono lo stesso limite. Quando sono richiesti entrambi gli orizzonti, ogni crypto completa prima l’analisi a 1 giorno e poi quella a 7 giorni.
+
 ## Widget desktop
 
 Apri **Portafoglio → Apri widget**. Il widget mostra i quattro badge del Portafoglio e le posizioni aperte della fonte selezionata. Per ogni mercato trovi le ultime previsioni a 1 e 7 giorni, la quantità e l’utile potenziale. Il simbolo Δ indica la variazione percentuale tra due quotazioni successive dello stesso mercato. Al primo prezzo, oppure se manca una quotazione confrontabile, compare un trattino.

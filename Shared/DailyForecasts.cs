@@ -68,32 +68,42 @@ public static class DailyForecasts
         if(p.AttemptDay!=day){p.AttemptDay=day;p.DailyAttempts=[];p.DailyRetryAfter=0;}
         if(p.DailyRetryAfter>new DateTimeOffset(local).ToUnixTimeMilliseconds())return 0;
         int failures=0;
-        foreach(var (asset,quote,horizon) in jobs)
-        {
-            cancel.ThrowIfCancellationRequested();
-            if(!p.DailyEnabled || DateOnly.FromDateTime(clock())!=day)break;
-            string key=asset+"/"+horizon;
-            int attempts=p.DailyAttempts.GetValueOrDefault(key);
-            if(attempts>=3)continue;
-            p.DailyAttempts[key]=attempts+1;
-            store.Save(p); // Reserve the attempt before invoking the provider.
-            Forecast prediction;
-            try{
-                prediction=await predict(asset,quote,horizon,method,cancel);
-            }catch(OperationCanceledException) when(cancel.IsCancellationRequested){throw;}
-            catch(Exception e){
-                string reason=e is DataException?e.Message:e is ExchangeFailure api?api.Description:e.GetType().Name;
-                p.Record(LogEntry.Now("Coin Again","dailyFailure",asset,horizon.ToString(),reason));
-                failures++;
-                p.DailyRetryAfter=new DateTimeOffset(clock().AddMinutes(30)).ToUnixTimeMilliseconds();
-                store.Save(p);
-                if(reason is "fcEligibility" or "fcSignIn" or "fcLimit" or "outlookNoModel" or "fcCloudMissing")break;
-                continue;
+        var stateLock=new object();
+        var assets=jobs.GroupBy(j=>j.Asset).ToList();
+        bool due()=>p.DailyEnabled && DateOnly.FromDateTime(clock())==day;
+        await ForecastBatch.Run(assets,async(group,token)=>{
+            foreach(var (asset,quote,horizon) in group){
+                lock(stateLock){
+                    token.ThrowIfCancellationRequested();
+                    if(!due())return false;
+                    string key=asset+"/"+horizon;
+                    int attempts=p.DailyAttempts.GetValueOrDefault(key);
+                    if(attempts>=3)continue;
+                    p.DailyAttempts[key]=attempts+1;
+                    store.Save(p); // Reserve the attempt before invoking the provider.
+                }
+                Forecast prediction;
+                try{prediction=await predict(asset,quote,horizon,method,token);}
+                catch(OperationCanceledException) when(token.IsCancellationRequested){throw;}
+                catch(Exception e){
+                    string reason=e is DataException?e.Message:e is ExchangeFailure api?api.Description:e.GetType().Name;
+                    lock(stateLock){
+                        p.Record(LogEntry.Now("Coin Again","dailyFailure",asset,horizon.ToString(),reason));
+                        failures++;
+                        p.DailyRetryAfter=new DateTimeOffset(clock().AddMinutes(30)).ToUnixTimeMilliseconds();
+                        store.Save(p);
+                    }
+                    if(reason is "fcEligibility" or "fcSignIn" or "fcLimit" or "outlookNoModel" or "fcCloudMissing")return false;
+                    continue;
+                }
+                lock(stateLock){
+                    token.ThrowIfCancellationRequested();
+                    if(!due())return false;
+                    store.SaveForecasts(p,[..p.Forecasts,prediction with{AutomaticDay=day}]);
+                }
             }
-            cancel.ThrowIfCancellationRequested();
-            if(!p.DailyEnabled || DateOnly.FromDateTime(clock())!=day)break;
-            store.SaveForecasts(p,[..p.Forecasts,prediction with{AutomaticDay=day}]);
-        }
+            return true;
+        },cancel);
         return failures;
     }
     public static Task<int> Generate(Profile profile,Store store,Exchange feed,string directory,CancellationToken token)=>

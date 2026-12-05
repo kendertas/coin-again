@@ -2,6 +2,8 @@
 
 App desktop Windows x64 per il Token Wallet e Crypto.com Web.
 
+Quando scegli tutte le crypto, Coin Again analizza fino a tre valute contemporaneamente. Appena una termina, parte la successiva. Le previsioni giornaliere seguono lo stesso limite. Quando sono richiesti entrambi gli orizzonti, ogni crypto completa prima l’analisi a 1 giorno e poi quella a 7 giorni.
+
 ## Widget desktop
 
 Apri **Portafoglio → Apri widget**. Il widget mostra i quattro badge del Portafoglio e le posizioni aperte della fonte selezionata. Per ogni mercato trovi le ultime previsioni a 1 e 7 giorni, la quantità e l’utile potenziale. Il simbolo Δ indica la variazione percentuale tra due quotazioni successive dello stesso mercato. Al primo prezzo, oppure se manca una quotazione confrontabile, compare un trattino.

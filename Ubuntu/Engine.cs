@@ -186,14 +186,29 @@ internal sealed class Engine(string directory, Store store, Profile p)
             case "forecast":
                 var selected=S("asset");
                 int count=0;var failures=new List<string>();
-                foreach(var (asset,quote) in DailyForecasts.Assets(p).Where(x=>selected==""||x.Asset==selected))
+                var manualMethod=ForecastMethod.Selected(p,Languages);
+                var holdings=DailyForecasts.Assets(p).Where(x=>selected==""||x.Asset==selected).ToList();
+                var resultLock=new object();
+                await ForecastBatch.Run(holdings,async(holding,token)=>{
+                    var (asset,quote)=holding;
                     foreach(int h in new[]{1,7}){
-                        try {
-                            var snapshot=await MarketOutlook.Read(feed,asset,quote,h,default);
-                            var f=await ForecastMethod.Selected(p,Languages).Predict(snapshot,directory,default);
-                            store.SaveForecasts(p,[..p.Forecasts,f]);count++;
-                        } catch(Exception e){failures.Add($"{asset} ({h}): {T(e.Message)}");}
+                        Forecast forecast;
+                        try{
+                            var snapshot=await MarketOutlook.Read(feed,asset,quote,h,token);
+                            forecast=await manualMethod.Predict(snapshot,directory,token);
+                        }catch(OperationCanceledException) when(token.IsCancellationRequested){throw;}
+                        catch(Exception e){
+                            lock(resultLock)failures.Add($"{asset} ({h}): {T(e.Message)}");
+                            if(e.Message is "fcSignIn" or "fcEligibility" or "fcLimit" or "fcNoModels" or "fcCloudMissing" or "outlookNoModel")return false;
+                            continue;
+                        }
+                        lock(resultLock){
+                            token.ThrowIfCancellationRequested();
+                            store.SaveForecasts(p,[..p.Forecasts,forecast]);count++;
+                        }
                     }
+                    return true;
+                },default);
                 return new {count,failures};
             case "daily": return await DailyForecasts.Generate(p,store,feed,directory,default);
             case "resolve":

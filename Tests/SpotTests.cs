@@ -120,7 +120,7 @@ partial class Tests
                 Check(finished && db.Load().Forecasts.TakeLast(listCro?2:1).All(f=>f.Snapshot.Horizon==1 && f.AutomaticDay==null),"batch saves manual forecasts and reports completed count, both assets available: "+listCro);
             }
             RunAll(false);RunAll(true);
-            Check(db.Load().Forecasts.Select(f=>f.Snapshot.Pair).SequenceEqual(["ETC_EUR","ETC_EUR","CRO_EUR","ETC_EUR"]),"batch continues after a missing quote and saves one row per available crypto");
+            Check(db.Load().Forecasts.Select(f=>f.Snapshot.Pair).Order().SequenceEqual(["CRO_EUR","ETC_EUR","ETC_EUR","ETC_EUR"]),"batch continues after a missing quote and saves one row per available crypto");
             Click(ui,T("portfolio"));Click(ui,T("spotRefresh"));
             TextBlock BadgeValue(string key){
                 var label=Tree(ui).OfType<TextBlock>().Single(t=>t.Text==T(key));

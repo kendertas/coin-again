@@ -109,6 +109,7 @@
   "fcManualMethod": "Model: {0} · Prompt: {1}",
   "fcNoAssets": "To generate forecasts, load a portfolio with at least one positive crypto balance.",
   "fcAllAssets": "All crypto ({0})",
+  "fcBatchRunning": "Completed {0} of {1} · In progress: {2}",
   "fcBatchProgress": "{0} of {1} · {2}",
   "fcBatchDone": "Forecasts saved: {0} of {1}.",
   "spotPrice": "Unit price",

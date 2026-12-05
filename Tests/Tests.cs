@@ -49,6 +49,7 @@ partial class Tests
             Check(Csv.Read(csv).Single().Qty==1.5m,"CSV schema and invariant decimals");
             File.WriteAllText(csv,"unexpected\n");Throws(()=>Csv.Read(csv),"invalid CSV schema rejected");
             DailyTests(path,args).GetAwaiter().GetResult();
+            Task.Run(()=>ForecastBatchTests(path)).GetAwaiter().GetResult();
             if(args.Contains("--public"))
             {
                 var markets=new Exchange(new HttpClient()).PublicData().GetAwaiter().GetResult();

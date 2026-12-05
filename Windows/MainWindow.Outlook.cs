@@ -124,39 +124,45 @@ public partial class MainWindow
             var selected=batch?choices:[choices[coin.SelectedIndex]];
             bool remote=provider.SelectedIndex==1;
             var method=new ForecastMethod(remote?"ChatGPT":"Local",Recipe(),instruction);
-            int days=horizon.SelectedIndex==0?1:7,saved=0,attempted=0;
+            int days=horizon.SelectedIndex==0?1:7,saved=0,finished=0;
+            var running=new HashSet<string>();
+            void Progress()=>status.Text=T("fcBatchRunning",finished,selected.Count,string.Join(", ",running));
             try
             {
-                foreach(var (asset,preferred) in selected){
-                    request.Token.ThrowIfCancellationRequested();
-                    attempted++;
-                    string progress=batch?T("fcBatchProgress",attempted,selected.Count,asset)+" · ":"";
+                await ForecastBatch.Run(selected,async(holding,token)=>{
+                    var (asset,preferred)=holding;
+                    running.Add(asset);
                     bool dataShown=false;
                     try{
-                        status.Text=progress+T("outlookFetching");
-                        var d=await MarketOutlook.Read(exchange,asset,preferred,days,request.Token);
-                        request.Token.ThrowIfCancellationRequested();
+                        if(batch)Progress();else status.Text=T("outlookFetching");
+                        var d=await MarketOutlook.Read(exchange,asset,preferred,days,token);
+                        token.ThrowIfCancellationRequested();
                         if(!batch)ShowScenario(d);
                         dataShown=true;
-                        status.Text=progress+T(remote?"fcThinking":"outlookThinking");
-                        var forecast=await manualPrediction(method,d,request.Token);
-                        request.Token.ThrowIfCancellationRequested();
+                        if(!batch)status.Text=T(remote?"fcThinking":"outlookThinking");
+                        var forecast=await manualPrediction(method,d,token);
+                        token.ThrowIfCancellationRequested();
                         try{store.SaveForecasts(p,[..p.Forecasts,forecast]);}
                         catch{throw new DataException("storageError");}
                         saved++;
                         if(page=="portfolio")paintSpot?.Invoke();
                         string period=T(days==1?"outlookDay":"outlookWeek");
                         results.Children.Add(Card(Text(forecast.Snapshot.Pair+" · "+T("outlookInterpretation",T("outlook"+forecast.Direction),period),17,bold:true)));
-                        status.Text=T("fcSaved",Date(forecast.CloseTime),forecast.Model);
+                        if(!batch)status.Text=T("fcSaved",Date(forecast.CloseTime),forecast.Model);
                     }
-                    catch(OperationCanceledException) when(request.IsCancellationRequested){throw;}
+                    catch(OperationCanceledException) when(token.IsCancellationRequested){throw;}
                     catch(Exception ex){
                         string key=ex is DataException?ex.Message:dataShown?(remote?"fcCloudError":"outlookModelError"):"outlookUnavailable";
                         string reason=T(key);
                         results.Children.Add(Text(asset+" · "+reason,14,"#873E30"));
-                        if(!batch || key is "storageError" or "fcSignIn" or "fcEligibility" or "fcLimit" or "fcNoModels" or "fcCloudMissing" or "outlookNoModel")break;
+                        if(!batch || key is "storageError" or "fcSignIn" or "fcEligibility" or "fcLimit" or "fcNoModels" or "fcCloudMissing" or "outlookNoModel")return false;
                     }
-                }
+                    finally{
+                        running.Remove(asset);finished++;
+                        if(batch && window.IsVisible)Progress();
+                    }
+                    return true;
+                },request.Token);
                 if(batch)status.Text=T("fcBatchDone",saved,selected.Count);
                 else if(saved==0)status.Text="";
             }

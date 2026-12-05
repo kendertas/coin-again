@@ -109,6 +109,7 @@
   "fcManualMethod": "Modello: {0} · Prompt: {1}",
   "fcNoAssets": "Per generare previsioni, acquisisci un portafoglio con almeno una crypto con saldo positivo.",
   "fcAllAssets": "Tutte le crypto ({0})",
+  "fcBatchRunning": "Completate {0} di {1} · In corso: {2}",
   "fcBatchProgress": "{0} di {1} · {2}",
   "fcBatchDone": "Previsioni salvate: {0} su {1}.",
   "spotPrice": "Prezzo unitario",
