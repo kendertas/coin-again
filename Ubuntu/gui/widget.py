@@ -196,13 +196,15 @@ class Widget(Gtk.Window):
                 if "widgetChange" not in hidden:
                     heading += "    Δ " + ("—" if change is None else ("+" if change > 0 else "") + self.num(change, 2) + "%")
                 v.add(label(heading, t("widgetChangeHelp")))
+                details = Gtk.Box(spacing=6)
+                v.add(details)
                 fields = Gtk.FlowBox()
                 fields.set_selection_mode(Gtk.SelectionMode.NONE)
                 fields.set_min_children_per_line(1)
-                fields.set_max_children_per_line(4)
+                fields.set_max_children_per_line(3)
                 fields.set_column_spacing(6)
                 fields.set_row_spacing(2)
-                v.add(fields)
+                details.pack_start(fields, True, True, 0)
                 for key, prop in (("forecastBadgeDay", "day"), ("forecastBadgeWeek", "week"), ("qty", "quantity"), ("waUnrealized", "gain")):
                     if key in hidden:
                         continue
@@ -218,7 +220,13 @@ class Widget(Gtk.Window):
                         if prop == "gain" and val is not None:
                             text += " " + r["currency"]
                             color = "#9ae5b1" if val > 0 else "#ffaaa8" if val < 0 else color
-                    fields.add(label("<small>" + html.escape(t(key)) + '</small>\n<span foreground="' + color + '">' + html.escape(text) + "</span>", tip))
+                    field = label("<small>" + html.escape(t(key)) + '</small>\n<span foreground="' + color + '">' + html.escape(text) + "</span>", tip)
+                    if prop == "gain":
+                        field.set_xalign(1)
+                        field.set_justify(Gtk.Justification.RIGHT)
+                        details.pack_end(field, False, False, 0)
+                    else:
+                        fields.add(field)
             if not rows:
                 self.body.add(label(html.escape(t("widgetEmpty"))))
         self.set_busy(owner.busy)

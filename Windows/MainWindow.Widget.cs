@@ -145,17 +145,30 @@ public partial class MainWindow
                     d.ToolTip=T("widgetChangeHelp");top.Children.Add(d);
                 }
                 section.Children.Add(top);
+                var details=new DockPanel();
                 var fields=new WrapPanel();
                 void Field(string key,string value,string ink,string? tip=null){
                     if(!prefs.Shows(key))return;
-                    var cell=new StackPanel{Margin=new(0,3,14,0),ToolTip=tip};
-                    cell.Children.Add(Caption(T(key),10,mutedInk));cell.Children.Add(Caption(value,12,ink,true));fields.Children.Add(cell);
+                    var cell=new StackPanel{Margin=new(0,3,0,0),ToolTip=tip};
+                    var label=Caption(T(key),10,mutedInk);
+                    var amount=Caption(value,12,ink,true);
+                    cell.Children.Add(label);
+                    cell.Children.Add(amount);
+                    if(key=="waUnrealized"){
+                        label.TextAlignment=amount.TextAlignment=TextAlignment.Right;
+                        DockPanel.SetDock(cell,Dock.Right);
+                        details.Children.Add(cell);
+                    }else{
+                        cell.Margin=new(0,3,14,0);
+                        fields.Children.Add(cell);
+                    }
                 }
                 void Forecast(string key,ForecastBadge f)=>Field(key,f.Direction==""?"—":f.Label,f.Direction switch{"UP"=>greenInk,"DOWN"=>redInk,"MIXED"=>"#E8D59D",_=>mutedInk},f.Issued+" "+f.Detail);
                 Forecast("forecastBadgeDay",r.Day);Forecast("forecastBadgeWeek",r.Week);
                 Field("qty",r[1],panelInk);
                 Field("waUnrealized",r.Gain==null?"—":r[5]+" "+r[0].Split('/')[1],r.Gain>0?greenInk:r.Gain<0?redInk:panelInk,r[8]);
-                section.Children.Add(fields);body.Children.Add(Tile(section));visible++;
+                details.Children.Add(fields);
+                section.Children.Add(details);body.Children.Add(Tile(section));visible++;
             }
             if(visible==0)body.Children.Add(Caption(T("widgetEmpty"),12,mutedInk));
         }
