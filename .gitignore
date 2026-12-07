@@ -21,3 +21,4 @@ chatgpt-auth.json*
 .env.*
 *.user
 *.suo
+.idea
