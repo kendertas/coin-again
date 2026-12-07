@@ -29,9 +29,20 @@ partial class Tests
         var widget=Application.Current.Windows.Cast<Window>().Single(w=>w.Title.StartsWith("Coin Again ·"));
         try{
             widget.UpdateLayout();
+            string FirstMarket(){
+                var viewer=Tree(widget).OfType<ScrollViewer>().Single();
+                var first=((StackPanel)viewer.Content).Children[0];
+                return Tree(first).OfType<TextBlock>().First().Text;
+            }
+            Check(FirstMarket()=="ETC/EUR","widget initially sorts by market A-Z");
+            Click(widget,languages.Get("en","qty"));
+            Check(FirstMarket()=="TEST1/EUR","quantity sort puts the smaller holding first and breaks ties by market");
+            Click(widget,languages.Get("en","qty")+" ↑");
+            Check(FirstMarket()=="ETC/EUR","clicking the same widget sort reverses the order");
+            Click(widget,languages.Get("en","pair"));
             var labels=Tree(widget).OfType<TextBlock>().Select(x=>x.Text).ToList();
             Check(widget.Opacity==0.71 && labels.Contains("ETC/EUR") && !labels.Contains("CRO/EUR") &&
-                !labels.Contains(languages.Get("en","qty")) && labels.Contains("42 EUR"),"widget obeys saved filters while reporting full wallet balance");
+                labels.Contains("42 EUR"),"widget obeys saved filters while reporting full wallet balance");
             Check(new[]{"badgeQuoted","badgeSpend","badgeSale","forecastBadgeDay","forecastBadgeWeek","waUnrealized"}.All(k=>labels.Contains(languages.Get("en",k))),
                 "widget shows portfolio metrics, both forecasts and potential profit");
             var list=Tree(widget).OfType<ScrollViewer>().Single();
@@ -39,6 +50,7 @@ partial class Tests
             var firstFive=cards.Children.Cast<UIElement>().Take(5).Sum(x=>x.DesiredSize.Height);
             Check(Math.Abs(list.ViewportHeight-firstFive)<2 && list.ScrollableHeight>0,"widget viewport initially fits five market cards");
             var listLabels=Tree(list).OfType<TextBlock>().ToArray();
+            Check(!listLabels.Any(x=>x.Text==languages.Get("en","qty")),"hidden quantity stays out of the market cards");
             Check(listLabels.Any(x=>x.Text=="20 EUR" && Equals(x.ToolTip,languages.Get("en","spotPrice"))) &&
                 !listLabels.Any(x=>x.Text==languages.Get("en","badgeWallet")) && !Tree(list).OfType<Button>().Any(),
                 "current price is in the market list while badges and buttons remain outside");

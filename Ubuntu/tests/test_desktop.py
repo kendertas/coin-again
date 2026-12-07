@@ -44,6 +44,31 @@ with tempfile.TemporaryDirectory() as folder:
         widget=window.portfolio_widget
         window.editing_widget=True
         state=window.state
+        state["rows"]=[
+            dict(asset=asset,currency="EUR",quantity=qty,price=price,gain=gain,day=None,week=None,
+                 change=None,value=None,cost=None,target=None,state="spotMissing")
+            for asset,qty,price,gain in (("C",10,0.2,-4),("A",2,12,None),("B",3,None,7))]
+        window.paint(state)
+        def table_markets():
+            return [row[0].split("/")[0] for row in window.holdings.model]
+        def widget_markets():
+            return [card.get_children()[0].get_text().split("/")[0] for card in widget.body.get_children()]
+        assert widget_markets()==["A","B","C"]
+        for field, asc, desc in (("pair","ABC","CBA"),("qty","ABC","CBA"),
+                                 ("spotPrice","CAB","ACB"),("waUnrealized","CBA","BCA")):
+            window.sort_columns[field].clicked()
+            assert table_markets()==list(asc)
+            window.sort_columns[field].clicked()
+            assert table_markets()==list(desc)
+        assert widget_markets()==["A","B","C"]
+        widget.sort_buttons["spotPrice"].clicked()
+        assert widget_markets()==["C","A","B"]
+        widget.sort_buttons["spotPrice"].clicked()
+        assert widget_markets()==["A","C","B"]
+        state["rows"][0]["price"]=20
+        window.paint(state)
+        assert widget_markets()==["C","A","B"] and table_markets()==["B","C","A"]
+        widget.sort_buttons["pair"].clicked()
         state["rows"]=[dict(asset=f"TEST{i}",currency="EUR",quantity=1,price=0.000000000123 if i==0 else None,
                             change=2,day=None,week=None,gain=None) for i in range(8)]
         widget.paint()

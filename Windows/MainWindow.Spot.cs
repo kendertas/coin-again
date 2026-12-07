@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using System.ComponentModel;
 
 namespace Portfolio;
 
@@ -69,11 +70,41 @@ public partial class MainWindow
     public sealed record PortfolioQuoteRow(string[] Values,ForecastBadge Day,ForecastBadge Week)
     {
         public bool Open {get;init;}
+        public decimal? Quantity {get;init;}
+        public decimal? UnitPrice {get;init;}
         public decimal? Gain {get;init;}
         public decimal? CurrentBid {get;init;}
         public decimal? Change {get;init;}
         public string this[int column]=>Values[column];
     }
+    static readonly string[] holdingSortFields = ["pair", "qty", "spotPrice", "waUnrealized"];
+    sealed class HoldingsSort(string? initialField = null)
+    {
+        public string? Field { get; private set; } = initialField;
+        public bool Descending { get; private set; }
+
+        public void Select(string field)
+        {
+            Descending = Field == field && !Descending;
+            Field = field;
+        }
+
+        public IEnumerable<PortfolioQuoteRow> Order(IEnumerable<PortfolioQuoteRow> rows, bool widget = false)
+        {
+            if (Field == null) return rows;
+            var market = StringComparer.OrdinalIgnoreCase;
+            if (Field == "pair")
+                return Descending ? rows.OrderByDescending(r => r[0], market) : rows.OrderBy(r => r[0], market);
+            decimal? Value(PortfolioQuoteRow r) => Field switch {
+                "qty" => r.Quantity, "spotPrice" => widget ? r.CurrentBid : r.UnitPrice, "waUnrealized" => r.Gain,
+                _ => throw new InvalidOperationException()
+            };
+            var knownFirst = rows.OrderBy(r => Value(r) == null);
+            var ordered = Descending ? knownFirst.ThenByDescending(Value) : knownFirst.ThenBy(Value);
+            return ordered.ThenBy(r => r[0], market);
+        }
+    }
+    readonly HoldingsSort portfolioSort = new();
     BadgeFields PortfolioBadges(WebWallet? displayedWallet)
     {
         var strip=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,Margin=new(0,5,0,8)};
@@ -179,7 +210,7 @@ public partial class MainWindow
                 string cash(decimal? n)=>n?.ToString("#,0.########",Culture)??"—";
                 portfolioRows.Add(new([l.Asset+"/"+l.Currency,N(l.Quantity),price?.ToString("G10",Culture)??"—",cash(value),cash(valid?pos?.Cost:null),
                     cash(valid?floating:null),T(state),N(exit),source],
-                    latest.GetValueOrDefault((l.Asset,1),missing),latest.GetValueOrDefault((l.Asset,7),missing)){Open=l.Quantity!=0, Gain=valid?floating:null, CurrentBid=fresh?quote!.Bid:null, Change=changes.Observe(l.Asset,l.Currency,fresh?quote:null,now)});
+                    latest.GetValueOrDefault((l.Asset,1),missing),latest.GetValueOrDefault((l.Asset,7),missing)){Open=l.Quantity!=0, Quantity=l.Quantity, UnitPrice=price, Gain=valid?floating:null, CurrentBid=fresh?quote!.Bid:null, Change=changes.Observe(l.Asset,l.Currency,fresh?quote:null,now)});
                 continue;
             }
             rows.Add([l.Asset+"/"+l.Currency,N(l.Quantity),price?.ToString("G10",Culture)??"—",value?.ToString("#,0.########",Culture)??"—",
@@ -238,23 +269,41 @@ public partial class MainWindow
             badges.Quoted.Text=report.Quoted;badges.Coverage.Text=report.Coverage;badges.Spent.Text=report.Spent;
             badges.Results.Children.Clear();
             foreach(var gain in report.Gains)badges.Results.Children.Add(Text(gain.Text,22,gain.Ink,true));
-            return report.Holdings;
+            return portfolioSort.Order(report.Holdings).ToList();
         }
         string[] columns=portfolio?["pair","qty","spotPrice","spotValue","cost","waUnrealized","status","target","walletPriceSource"]:
             ["pair","qty","spotPrice","spotValue","costPer","target","status","waUnrealized","walletPriceSource","net","cost","realized","spotQtySource"];
         var grid=CreateGrid(columns,portfolio?450:320);
         if(portfolio){
             grid.RowHeight=56;
+            grid.CanUserSortColumns=true;
+            for(int i=0;i<columns.Length;i++){
+                var column=grid.Columns[i];
+                column.CanUserSort=holdingSortFields.Contains(columns[i]);
+                if(column.CanUserSort)column.SortMemberPath=columns[i];
+            }
             void ForecastColumn(int index,string heading,string template)=>grid.Columns.Insert(index,new DataGridTemplateColumn{
-                Header=T(heading),CellTemplate=(DataTemplate)FindResource(template),MinWidth=145,Width=DataGridLength.SizeToCells});
+                Header=T(heading),CanUserSort=false,CellTemplate=(DataTemplate)FindResource(template),MinWidth=145,Width=DataGridLength.SizeToCells});
             ForecastColumn(1,"forecastBadgeDay","DayForecastCell");
             ForecastColumn(2,"forecastBadgeWeek","WeekForecastCell");
+            grid.Sorting+=(_,e)=>{
+                e.Handled=true;
+                portfolioSort.Select(e.Column.SortMemberPath);
+                UpdateRows();
+            };
         }
-        grid.ItemsSource=Rows();content.Children.Add(grid);
+        void UpdateRows(){
+            grid.ItemsSource=Rows();
+            if(portfolio && portfolioSort.Field!=null)
+                foreach(var column in grid.Columns)
+                    column.SortDirection=column.SortMemberPath==portfolioSort.Field
+                        ? (portfolioSort.Descending?ListSortDirection.Descending:ListSortDirection.Ascending) : null;
+        }
+        UpdateRows();content.Children.Add(grid);
         paintSpot=()=>{
             refresh.IsEnabled=!spotBusy && lines.Any(l=>l.Quantity!=0);
             note.Text=spotBusy?T("spotLoading"):spotFailed?T("spotFailed"):spotQuotes==null?"":T("quoteTime",lastSpotSuccess.ToString("T",Culture));
-            grid.ItemsSource=Rows();
+            UpdateRows();
         };
         Dispatcher.InvokeAsync(()=>_ = RefreshSpot());
     }

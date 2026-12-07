@@ -1,4 +1,6 @@
 {
+  "potentialProfit": "Potential profit",
+  "sortBy": "Sort by {0}",
   "updateCheck": "Check for updates",
   "updateChecking": "Checking for updates…",
   "updateCurrent": "Coin Again {0} is up to date.",

@@ -16,6 +16,7 @@ public partial class MainWindow
     const string panelInk="#F3F1F8",mutedInk="#BDBACB", greenInk="#9AE5B1",redInk="#FFAAA8";
     Window? widget;
     ScrollViewer? widgetScroll;
+    HoldingsSort widgetSort = new("pair");
     bool startedTimers;
     TextBlock? widgetQuoteStatus;
     void UpdateWidgetQuoteStatus()
@@ -45,6 +46,7 @@ public partial class MainWindow
     internal void ShowWidget()
     {
         if(widget!=null){widget.Activate();return;}
+        widgetSort = new("pair");
         var work=SystemParameters.WorkArea;
         widget=new Window{Title="Coin Again · "+T("portfolio"),WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.CanResize,MinWidth=Math.Min(300,work.Width),
             AllowsTransparency=true,Background=Brushes.Transparent,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
@@ -130,8 +132,24 @@ public partial class MainWindow
         }
         if(badges.Children.Count>0){DockPanel.SetDock(badges,Dock.Top);root.Children.Add(badges);}
         if(prefs.Shows("widgetMarket")){
+            var sortButtons = new WrapPanel();
+            foreach(var field in holdingSortFields){
+                string key = field == "waUnrealized" ? "potentialProfit" : field;
+                var button = WidgetButton(key, () => {
+                    widgetSort.Select(field);
+                    PaintWidget();
+                    widgetScroll?.ScrollToTop();
+                });
+                string arrow = widgetSort.Field == field ? (widgetSort.Descending ? " ↓" : " ↑") : "";
+                button.Content = T(key) + arrow;
+                button.ToolTip = T("sortBy", T(key));
+                AutomationProperties.SetName(button, button.ToolTip + arrow);
+                sortButtons.Children.Add(button);
+            }
+            DockPanel.SetDock(sortButtons,Dock.Top);root.Children.Add(sortButtons);
             int visible=0;
-            foreach(var r in report.Holdings.Where(r=>r.Open && prefs.ShowsAsset(r[0].Split('/')[0]))){
+            var visibleRows = report.Holdings.Where(r=>r.Open && prefs.ShowsAsset(r[0].Split('/')[0]));
+            foreach(var r in widgetSort.Order(visibleRows, widget: true)){
                 var section=new StackPanel();var top=new WrapPanel();
                 var market=Caption(r[0],14,panelInk,true);market.Margin=new(0,0,6,0);top.Children.Add(market);
                 if(prefs.Shows("spotPrice")){

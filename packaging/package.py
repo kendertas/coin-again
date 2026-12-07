@@ -20,7 +20,7 @@ def package(platform, publish, destination):
     else:
         archive = destination / (name + ".tar.gz")
         files = [publish / ("CoinAgain.Ubuntu." + suffix) for suffix in ("dll", "deps.json", "runtimeconfig.json")]
-        for rel in ("main.py", "portal.py", "session.py", "updates.py", "widget.py", "en.json", "it.json", "lang/en.json", "lang/it.json"):
+        for rel in ("main.py", "holdings.py", "portal.py", "session.py", "updates.py", "widget.py", "en.json", "it.json", "lang/en.json", "lang/it.json"):
             files.append(publish / "gui" / rel)
         def permissions(info):
             info.uid = info.gid = 0

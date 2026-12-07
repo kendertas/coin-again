@@ -27,6 +27,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gio, GLib, Gtk
 from widget import Widget, options as widget_settings
+from holdings import HoldingsSort, SORT_FIELDS
 from updates import Updater
 
 HERE = Path(__file__).resolve().parent
@@ -114,6 +115,7 @@ class Window(Gtk.Window):
         self.updater = Updater(self, dialog)
         self.connect("destroy", self.stop_quotes)
         self.portfolio_widget = None
+        self.portfolio_sort = HoldingsSort()
         self.editing_widget = False
         self.portal = None
         self.connect("delete-event", self.close)
@@ -176,7 +178,14 @@ class Window(Gtk.Window):
         self.summary = Gtk.Label(xalign=0)
         self.summary.set_line_wrap(True)
         port.pack_start(self.summary, False, False, 0)
-        self.holdings = Table([t(k) for k in ("pair","forecastBadgeDay","forecastBadgeWeek","qty","spotPrice","spotValue","cost","waUnrealized","target","status")], badges=(1,2))
+        headings = ("pair","forecastBadgeDay","forecastBadgeWeek","qty","spotPrice","spotValue","cost","waUnrealized","target","status")
+        self.holdings = Table([t(k) for k in headings], badges=(1,2))
+        self.sort_columns = {}
+        for field, column in zip(headings, self.holdings.get_child().get_columns()):
+            if field in SORT_FIELDS:
+                self.sort_columns[field] = column
+                column.set_clickable(True)
+                column.connect("clicked", self.sort_holdings, field)
         port.pack_start(self.holdings, True, True, 0)
 
         hist.pack_start(button(t("reset"), self.reset), False, False, 0)
@@ -337,6 +346,22 @@ class Window(Gtk.Window):
         w=s["wallet"]
         self.badges["badgeWallet"].set_text((money(w["total"],w)+"\n"+stamp(w["at"])) if w else t("badgeWalletMissing"))
         self.summary.set_text(t("sourceCount").format(s["entries"],s["pending"]) if s["entries"] else t("welcome"))
+        self.paint_holdings()
+        if self.portfolio_widget is not None:
+            self.portfolio_widget.paint()
+
+    def sort_holdings(self, column, field):
+        self.portfolio_sort.select(field)
+        self.paint_holdings()
+
+    def paint_holdings(self):
+        t = self.t
+        order = self.portfolio_sort
+        for field, column in self.sort_columns.items():
+            column.set_sort_indicator(field == order.field)
+            if field == order.field:
+                column.set_sort_order(Gtk.SortType.DESCENDING if order.descending else Gtk.SortType.ASCENDING)
+
         def badge(f):
             if not f:
                 return "—"
@@ -345,10 +370,7 @@ class Window(Gtk.Window):
             return f'<span background="{colour}" foreground="white"> {label} </span>\n<small>{stamp(f["issued"])}</small>'
         self.holdings.set_rows([[r["asset"]+"/"+r["currency"],badge(r["day"]),badge(r["week"]),
                                  *[num(r[k]) for k in ("quantity","price","value","cost","gain","target")],
-                                 t(r["state"])] for r in s["rows"]])
-
-        if self.portfolio_widget is not None:
-            self.portfolio_widget.paint()
+                                 t(r["state"])] for r in order.order(self.state["rows"])])
 
     def switched(self, _, page, index):
         GLib.idle_add(self.schedule_quotes)

@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 
 from gi.repository import Gdk, Gtk, Pango
+from holdings import HoldingsSort, SORT_FIELDS
 
 BADGES = ("badgeQuoted", "badgeWallet", "badgeSpend", "badgeSale")
 FIELDS = ("widgetMarket", "forecastBadgeDay", "forecastBadgeWeek", "qty", "spotPrice", "widgetChange", "waUnrealized")
@@ -69,6 +70,16 @@ class Widget(Gtk.Window):
         self.action(self.header, "widgetClose", self.close, "×")
         self.badge_grid = Gtk.Grid(column_spacing=4, row_spacing=4, column_homogeneous=True)
         self.root.pack_start(self.badge_grid, False, False, 0)
+        self.order = HoldingsSort("pair")
+        self.sort_bar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=1,
+                                    max_children_per_line=4)
+        self.sort_buttons = {}
+        for field in SORT_FIELDS:
+            button = Gtk.Button()
+            button.connect("clicked", self.sort_rows, field)
+            self.sort_bar.add(button)
+            self.sort_buttons[field] = button
+        self.root.pack_start(self.sort_bar, False, False, 0)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.root.pack_start(self.scroll, True, True, 0)
@@ -95,6 +106,11 @@ class Widget(Gtk.Window):
         for b, key, _ in self.actions:
             if key in ("widgetWallet", "widgetImport", "widgetOptions"):
                 b.set_sensitive(not busy)
+
+    def sort_rows(self, button, field):
+        self.order.select(field)
+        self.paint()
+        self.scroll.get_vadjustment().set_value(0)
 
     def resize_corner(self, _, event):
         if event.button != 1:
@@ -144,6 +160,13 @@ class Widget(Gtk.Window):
         state, t = owner.state, owner.t
         cfg = state["widget"]
         hidden = set(cfg["hiddenFields"])
+        for field, button in self.sort_buttons.items():
+            title = t("potentialProfit" if field == "waUnrealized" else field)
+            arrow = (" ↓" if self.order.descending else " ↑") if self.order.field == field else ""
+            button.set_label(title + arrow)
+            tip = t("sortBy").format(title)
+            button.set_tooltip_text(tip)
+            button.get_accessible().set_name(tip + arrow)
         if self.row_limit != cfg["visibleRows"]:
             self.manual_size = False
             self.row_limit = cfg["visibleRows"]
@@ -183,7 +206,7 @@ class Widget(Gtk.Window):
             v.add(label(markup.replace("#158553", "#9ae5b1").replace("#bc3b3b", "#ffaaa8")))
         rows = [r for r in state["rows"] if r["quantity"] != 0 and r["asset"] not in cfg["hiddenAssets"]]
         if "widgetMarket" not in hidden:
-            for r in rows:
+            for r in self.order.order(rows):
                 v = tile()
                 self.body.add(v)
                 heading = "<b>" + html.escape(r["asset"] + "/" + r["currency"]) + "</b>"
@@ -232,6 +255,7 @@ class Widget(Gtk.Window):
         self.set_busy(owner.busy)
         self.root.show_all()
         grid.set_visible(bool(grid.get_children()))
+        self.sort_bar.set_visible("widgetMarket" not in hidden)
         self.scroll.set_visible("widgetMarket" not in hidden)
         if self.scroll.get_visible() and not self.manual_size:
             self.size_list(cfg["visibleRows"])

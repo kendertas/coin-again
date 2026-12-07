@@ -1,7 +1,10 @@
 using System.IO;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Portfolio;
 partial class Tests
 {
@@ -72,7 +75,23 @@ partial class Tests
             Check(Row()[6]==T("spotMet") && Row()[3]=="51.59" && decimal.Parse(Row()[5],System.Globalization.CultureInfo.InvariantCulture)>21.4m,"automatic bid shows total holding value and reached target in the Web UI");
             live=20;Click(ui,T("spotRefresh"));Check(Row()[6]==T("spotBelow"),"profit below target updates the holding row");
             Click(ui,T("portfolio"));Check(Row()[0]=="ETC/EUR" && Tree(ui).OfType<TextBlock>().Any(x=>x.Text==T("badgeSpend")),"portfolio values the active retail ledger without exchange fills");
+            var portfolioGrid=Tree(ui).OfType<DataGrid>().Single();
+            Check(portfolioGrid.Columns.Where(c=>c.CanUserSort).Select(c=>c.Header)
+                .SequenceEqual(new[]{"pair","qty","spotPrice","waUnrealized"}.Select(T)),
+                "portfolio enables sorting on the four holding columns");
+            void SortQuantity(){
+                ui.UpdateLayout();
+                var presenter=Tree(portfolioGrid).OfType<DataGridColumnHeadersPresenter>().Single();
+                var column=portfolioGrid.Columns.Single(c=>Equals(c.Header,T("qty")));
+                var peer=new DataGridColumnHeaderItemAutomationPeer(column.Header,column,new DataGridColumnHeadersPresenterAutomationPeer(presenter));
+                ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!).Invoke();
+                ui.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+            SortQuantity();
+            Check(((MainWindow.PortfolioQuoteRow)portfolioGrid.Items[0])[0]=="CRO/EUR","quantity header sorts ascending");
+            SortQuantity();
             live=10;Click(ui,T("spotRefresh"));Check(Row()[6]==T("spotLoss") && Row()[5].StartsWith("-"),"retail sale below cost is marked as a loss");
+            Check(((MainWindow.PortfolioQuoteRow)portfolioGrid.Items[0])[0]=="ETC/EUR","descending portfolio sort survives a price refresh");
             var intervalButton=Tree(ui).OfType<Button>().Single(b=>Equals(b.Content,T("quoteApply")));
             ((Panel)intervalButton.Parent).Children.OfType<TextBox>().Single().Text="5";
             Click(ui,T("quoteApply"));Check(new Store(Path.Combine(path,"spot-ui")).Load().QuoteIntervalSeconds==5,"custom quote interval survives reopening");
