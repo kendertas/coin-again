@@ -15,6 +15,8 @@ The platform guides cover transaction imports, encrypted history, optional AI mo
 
 Both editions include a desktop widget. Open it from **Portfolio → Open widget**. Use the gear icon to choose which assets to display and whether the widget opens automatically when you sign in.
 
+Coin Again checks for updates when you open the app or launch its widget. You can also choose **Settings → Check for updates**. When a newer stable release is available, the app downloads and verifies the package for your platform. Choose **Yes** to install it and restart, or **No** to keep using your current version.
+
 ## Source code and tests
 
 - `Windows/` contains the WPF interface and Windows integrations.

@@ -53,10 +53,15 @@ public static class Program
             app.MainWindow=main;
             RegisteredWaitHandle Listen(EventWaitHandle signal,Action open)=>ThreadPool.RegisterWaitForSingleObject(signal,
                 (_,_)=>app.Dispatcher.InvokeAsync(open),null,Timeout.Infinite,false);
-            var show=Listen(mainRequest,main.PresentMain);
-            var widget=Listen(widgetRequest,main.ShowWidget);
+            void Open(Action present)
+            {
+                present();
+                app.Dispatcher.InvokeAsync(() => { _ = main.CheckForUpdates(); });
+            }
+            var show=Listen(mainRequest,()=>Open(main.PresentMain));
+            var widget=Listen(widgetRequest,()=>Open(main.ShowWidget));
             try{
-                if(widgetOnly)main.ShowWidget();else main.Show();
+                if(widgetOnly)Open(main.ShowWidget);else Open(main.Show);
                 app.Run();
             }finally{show.Unregister(null);widget.Unregister(null);}
         }

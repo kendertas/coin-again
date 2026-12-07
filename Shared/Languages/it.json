@@ -1,4 +1,11 @@
 {
+  "updateCheck": "Controlla aggiornamenti",
+  "updateChecking": "Ricerca di aggiornamenti in corso…",
+  "updateCurrent": "Coin Again {0} è aggiornato.",
+  "updateInstall": "Coin Again {0} è stato scaricato. Vuoi installarlo e riavviare Coin Again adesso?",
+  "updateRestart": "L’aggiornamento è installato. Riapri Coin Again per usare la nuova versione.",
+  "updateFailed": "Impossibile aggiornare Coin Again. {0}",
+  "updatePortable": "Per l’installazione automatica serve l’eseguibile Windows della release.",
   "outlookTitle": "Scenario di mercato",
   "forecastBadgeDay": "Previsione a 1 giorno",
   "forecastBadgeWeek": "Previsione a 7 giorni",

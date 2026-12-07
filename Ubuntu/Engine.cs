@@ -19,6 +19,12 @@ internal sealed class Engine(string directory, Store store, Profile p)
 
     public static async Task<int> Main(string[] args)
     {
+        // Check independently of the wallet session so downloads never block portfolio commands.
+        if(args is ["--download-update", var folder])
+        {
+            try { Console.WriteLine(await AppUpdates.Download(folder, CancellationToken.None)); return 0; }
+            catch(Exception e) { Console.Error.WriteLine(e.Message); return 1; }
+        }
         if(args.Length != 1) return 2;
         Console.InputEncoding = new UTF8Encoding(false);
         Console.OutputEncoding = new UTF8Encoding(false);

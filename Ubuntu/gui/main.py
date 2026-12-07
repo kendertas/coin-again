@@ -27,6 +27,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gio, GLib, Gtk
 from widget import Widget, options as widget_settings
+from updates import Updater
 
 HERE = Path(__file__).resolve().parent
 
@@ -110,6 +111,7 @@ class Window(Gtk.Window):
         self.quote_read_at = ""
         self.quote_state = ""
         self.disposed = False
+        self.updater = Updater(self, dialog)
         self.connect("destroy", self.stop_quotes)
         self.portfolio_widget = None
         self.editing_widget = False
@@ -242,6 +244,9 @@ class Window(Gtk.Window):
         toggle("daily","dailyLinux",s["dailyEnabled"])
         spin("hour","dailyHour",0,23,1,s["dailyHour"])
         settings.pack_start(button(t("save"),self.save),False,False,0)
+        self.update_button = button(t("updateChecking" if self.updater.folder else "updateCheck"),
+                                    lambda: self.updater.check(manual=True))
+        settings.pack_start(self.update_button, False, False, 0)
         self.page_handler=self.tabs.connect("switch-page",self.switched)
         settings.pack_start(button(t("widgetOptions"), self.widget_options), False, False, 0)
         settings.pack_start(button(t("widgetOpen"), self.open_widget), False, False, 0)
@@ -369,6 +374,7 @@ class Window(Gtk.Window):
 
     def stop_quotes(self, *_):
         self.disposed = True
+        self.updater.close()
         if self.quote_timer is not None:
             GLib.source_remove(self.quote_timer)
             self.quote_timer = None
@@ -513,6 +519,7 @@ if __name__=="__main__":
             window.open_widget()
         else:
             window.present()
+        window.updater.check()
         return 0
 
     app.connect("command-line", launch)

@@ -185,6 +185,7 @@ public partial class MainWindow : Window
     }
     void SettingsPage()
     {
+        content.Children.Add(Button("updateCheck",()=>_ = CheckForUpdates(true)));
         content.Children.Add(Button("widgetOpen",ShowWidget));
         content.Children.Add(Button("widgetOptions",()=>WidgetOptions(this)));
         content.Children.Add(Text(T("language")));content.Children.Add(LanguageSelector());

@@ -48,6 +48,7 @@ partial class Tests
             File.WriteAllText(csv,Csv.Header+"\r\n123,1000000000,X_USD,BUY,1.5,50,-0.01,USD\r\n");
             Check(Csv.Read(csv).Single().Qty==1.5m,"CSV schema and invariant decimals");
             File.WriteAllText(csv,"unexpected\n");Throws(()=>Csv.Read(csv),"invalid CSV schema rejected");
+            UpdateTests(path).GetAwaiter().GetResult();
             DailyTests(path,args).GetAwaiter().GetResult();
             Task.Run(()=>ForecastBatchTests(path)).GetAwaiter().GetResult();
             if(args.Contains("--public"))

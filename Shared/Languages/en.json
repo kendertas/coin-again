@@ -1,4 +1,11 @@
 {
+  "updateCheck": "Check for updates",
+  "updateChecking": "Checking for updates…",
+  "updateCurrent": "Coin Again {0} is up to date.",
+  "updateInstall": "Coin Again {0} has been downloaded. Install it and restart Coin Again now?",
+  "updateRestart": "The update is installed. Open Coin Again again to use the new version.",
+  "updateFailed": "Could not update Coin Again. {0}",
+  "updatePortable": "Automatic installation requires the published Windows executable.",
   "outlookTitle": "Market outlook",
   "forecastBadgeDay": "1-day forecast",
   "forecastBadgeWeek": "7-day forecast",
